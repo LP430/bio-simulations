@@ -1529,6 +1529,12 @@
   <script type="module">
     import * as THREE from 'three';
     import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+    import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+    import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+    import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+    import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
+    import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
+    import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 
     // =========================================================================
     // 1. BILINGUAL HKDSE BIOLOGY CURRICULUM DATA (EN / 繁體中文)
@@ -1715,7 +1721,7 @@
         num: 1,
         tStart: 0.00,
         tEnd: 0.11,
-        tFocus: 0.020,
+        tFocus: 0.024,
         name: { en: 'Mouth (Buccal Cavity)', zh: '口腔' },
         short: { en: 'Mouth', zh: '口腔' },
         ph: 7.0,
@@ -2251,7 +2257,7 @@
       lang: 'en',
       camMode: 'chase',    // 'chase' (third-person) | 'overview' | 'villus'
       activeTab: 'explore', // 'explore' | 'experiment' | 'quiz'
-      t: 0.020,            // spline progress [0, 1]
+      t: 0.024,            // spline progress [0, 1]
       targetT: null,
       playing: true,
       speed: 1.0,          // 0.5 | 1.0 | 2.0
@@ -2378,16 +2384,92 @@
     renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
     renderer.setSize(window.innerWidth, window.innerHeight);
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    renderer.toneMappingExposure = 1.22;
-    renderer.shadowMap.enabled = false;
+    renderer.toneMappingExposure = 1.16;
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     wrap.appendChild(renderer.domElement);
 
     const scene = new THREE.Scene();
     scene.background = new THREE.Color(0x091322);
     scene.fog = new THREE.FogExp2(0x3b1823, 0.038);
 
-    const camera = new THREE.PerspectiveCamera(64, window.innerWidth / window.innerHeight, 0.12, 220);
+    // Procedural studio IBL environment so wet mucosa, enamel teeth & glass reflect crisp specular highlights!
+    const pmremGenerator = new THREE.PMREMGenerator(renderer);
+    pmremGenerator.compileEquirectangularShader();
+    const roomEnv = new RoomEnvironment();
+    const envTex = pmremGenerator.fromScene(roomEnv, 0.04).texture;
+    roomEnv.dispose();
+    pmremGenerator.dispose();
+    scene.environment = envTex;
+    scene.environmentIntensity = 0.36;
+
+    const camera = new THREE.PerspectiveCamera(62, window.innerWidth / window.innerHeight, 0.12, 220);
     camera.position.set(0, 12, 18);
+
+    // HalfFloatType HDR Post-Processing: RenderPass -> Subtle Selective Bloom -> Endoscopic Grade/Vignette -> OutputPass
+    const composerRT = new THREE.WebGLRenderTarget(window.innerWidth, window.innerHeight, {
+      type: THREE.HalfFloatType,
+    });
+    const composer = new EffectComposer(renderer, composerRT);
+    composer.setSize(window.innerWidth, window.innerHeight);
+    composer.addPass(new RenderPass(scene, camera));
+
+    const bloomPass = new UnrealBloomPass(
+      new THREE.Vector2(window.innerWidth, window.innerHeight),
+      0.22, // subtle wet highlight & headlight bloom strength
+      0.38, // soft tight radius
+      1.02  // high threshold so only bright speculars/lamps/beacons glow
+    );
+    composer.addPass(bloomPass);
+
+    const EndoscopeGradeShader = {
+      uniforms: {
+        tDiffuse: { value: null },
+        uVignette: { value: 0.48 },
+        uContrast: { value: 1.07 },
+        uWarmth: { value: 0.025 },
+        uAberration: { value: 0.0014 },
+      },
+      vertexShader: /* glsl */ `
+        varying vec2 vUv;
+        void main() {
+          vUv = uv;
+          gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+        }
+      `,
+      fragmentShader: /* glsl */ `
+        uniform sampler2D tDiffuse;
+        uniform float uVignette;
+        uniform float uContrast;
+        uniform float uWarmth;
+        uniform float uAberration;
+        varying vec2 vUv;
+        void main() {
+          vec2 c = vUv - 0.5;
+          float d2 = dot(c, c);
+          // Tiny edge chromatic aberration matching clinical endoscope optics
+          vec2 offset = c * d2 * uAberration * 6.0;
+          float r = texture2D(tDiffuse, clamp(vUv + offset, 0.0, 1.0)).r;
+          float g = texture2D(tDiffuse, vUv).g;
+          float b = texture2D(tDiffuse, clamp(vUv - offset, 0.0, 1.0)).b;
+          vec3 col = max(vec3(r, g, b), vec3(0.0));
+
+          // Gentle filmic contrast & warm organic lift
+          col = pow(col, vec3(1.0 / max(uContrast, 0.5)));
+          col.r *= (1.0 + uWarmth);
+          col.b *= (1.0 - uWarmth * 0.65);
+
+          // Soft optical lens vignette
+          float vig = smoothstep(0.95, 0.22, sqrt(d2) * (1.15 + uVignette * 0.65));
+          col *= mix(1.0 - uVignette, 1.0, vig);
+
+          gl_FragColor = vec4(col, 1.0);
+        }
+      `,
+    };
+    const gradePass = new ShaderPass(EndoscopeGradeShader);
+    composer.addPass(gradePass);
+    composer.addPass(new OutputPass());
 
     const controls = new OrbitControls(camera, renderer.domElement);
     controls.enableDamping = true;
@@ -2491,8 +2573,8 @@
     }
 
     // Build parallel-transport (rotation-minimizing) frames to avoid twisting/flipping
-    const SEGMENTS = 340;
-    const RADIAL = 24;
+    const SEGMENTS = 420;
+    const RADIAL = 40;
     const ptSamples = [];
     const tangents = [];
     const normals = [];
@@ -2544,98 +2626,278 @@
     }
 
     // =========================================================================
-    // 4. PROCEDURAL MUCOSA TEXTURES (Color + Bump)
+    // 4. PROCEDURAL PBR TEXTURE LIBRARY (Albedo + Normal + Roughness + AO)
     // =========================================================================
-    function createMucosaTextures() {
-      const size = 512;
-      const colCanvas = document.createElement('canvas');
-      colCanvas.width = size;
-      colCanvas.height = size;
-      const ctx = colCanvas.getContext('2d');
-
-      const bumpCanvas = document.createElement('canvas');
-      bumpCanvas.width = size;
-      bumpCanvas.height = size;
-      const bctx = bumpCanvas.getContext('2d');
-
-      // Base fleshy organic surface
-      ctx.fillStyle = '#e5b8bf';
-      ctx.fillRect(0, 0, size, size);
-      bctx.fillStyle = '#808080';
-      bctx.fillRect(0, 0, size, size);
-
-      // Soft organic mucosal ripples / cellular folds
-      for (let i = 0; i < 42; i++) {
-        const y = (i / 42) * size;
-        ctx.beginPath();
-        bctx.beginPath();
-        for (let x = 0; x <= size; x += 16) {
-          const wave = Math.sin((x / size) * Math.PI * 6 + i * 1.1) * 5;
-          if (x === 0) {
-            ctx.moveTo(x, y + wave);
-            bctx.moveTo(x, y + wave);
-          } else {
-            ctx.lineTo(x, y + wave);
-            bctx.lineTo(x, y + wave);
-          }
-        }
-        ctx.strokeStyle = i % 2 === 0 ? 'rgba(255,235,238,0.22)' : 'rgba(130,52,64,0.16)';
-        ctx.lineWidth = 4 + (i % 3) * 2;
-        ctx.stroke();
-
-        bctx.strokeStyle = i % 2 === 0 ? 'rgba(220,220,220,0.34)' : 'rgba(40,40,40,0.34)';
-        bctx.lineWidth = 5;
-        bctx.stroke();
+    function createPeriodicNoiseHelper(seed = 1337) {
+      function hash2(ix, iy, p) {
+        const wx = ((ix % p) + p) % p;
+        const wy = ((iy % p) + p) % p;
+        let n = (wx * 374761393 + wy * 668265263 + seed * 1442695041) | 0;
+        n = (n ^ (n >> 13)) * 1274126177;
+        return ((n ^ (n >> 16)) >>> 0) / 4294967295;
       }
+      function vnoise(x, y, p) {
+        const fx = Math.floor(x);
+        const fy = Math.floor(y);
+        const tx = x - fx;
+        const ty = y - fy;
+        const sx = tx * tx * (3 - 2 * tx);
+        const sy = ty * ty * (3 - 2 * ty);
+        const a = hash2(fx, fy, p);
+        const b = hash2(fx + 1, fy, p);
+        const c = hash2(fx, fy + 1, p);
+        const d = hash2(fx + 1, fy + 1, p);
+        return (a + (b - a) * sx) + ((c + (d - c) * sx) - (a + (b - a) * sx)) * sy;
+      }
+      function fbm(u, v, basePeriod = 4, octaves = 4) {
+        let sum = 0;
+        let amp = 0.5;
+        let norm = 0;
+        let p = basePeriod;
+        for (let o = 0; o < octaves; o++) {
+          sum += vnoise(u * p, v * p, p) * amp;
+          norm += amp;
+          amp *= 0.5;
+          p *= 2;
+        }
+        return sum / norm;
+      }
+      return { fbm };
+    }
 
-      // Soft organic capillary veins (smooth curved branches)
+    function heightToNormalCanvas(heights, size, strength = 3.2) {
+      const nCanvas = document.createElement('canvas');
+      nCanvas.width = size;
+      nCanvas.height = size;
+      const nctx = nCanvas.getContext('2d');
+      const img = nctx.createImageData(size, size);
+      const data = img.data;
+      const idx = (x, y) => ((y + size) % size) * size + ((x + size) % size);
+      for (let y = 0; y < size; y++) {
+        for (let x = 0; x < size; x++) {
+          const tl = heights[idx(x - 1, y - 1)];
+          const t  = heights[idx(x, y - 1)];
+          const tr = heights[idx(x + 1, y - 1)];
+          const l  = heights[idx(x - 1, y)];
+          const r  = heights[idx(x + 1, y)];
+          const bl = heights[idx(x - 1, y + 1)];
+          const b  = heights[idx(x, y + 1)];
+          const br = heights[idx(x + 1, y + 1)];
+          const dX = (tr + 2 * r + br - tl - 2 * l - bl) * strength;
+          const dY = (bl + 2 * b + br - tl - 2 * t - tr) * strength;
+          const dZ = 1.0;
+          const invLen = 1.0 / Math.hypot(dX, dY, dZ);
+          const p = (y * size + x) * 4;
+          data[p]     = Math.round(((-dX * invLen) * 0.5 + 0.5) * 255);
+          data[p + 1] = Math.round(((-dY * invLen) * 0.5 + 0.5) * 255);
+          data[p + 2] = Math.round((( dZ * invLen) * 0.5 + 0.5) * 255);
+          data[p + 3] = 255;
+        }
+      }
+      nctx.putImageData(img, 0, 0);
+      return nCanvas;
+    }
+
+    function createMucosaTextures() {
+      const size = 256; // crisp tileable 256px PBR maps (fast build on iPad!)
+      const { fbm } = createPeriodicNoiseHelper(917);
+      const heights = new Float32Array(size * size);
+
+      const colCanvas = document.createElement('canvas');
+      colCanvas.width = size; colCanvas.height = size;
+      const ctx = colCanvas.getContext('2d');
+      const colImg = ctx.createImageData(size, size);
+
+      const roughCanvas = document.createElement('canvas');
+      roughCanvas.width = size; roughCanvas.height = size;
+      const rctx = roughCanvas.getContext('2d');
+      const roughImg = rctx.createImageData(size, size);
+
+      const aoCanvas = document.createElement('canvas');
+      aoCanvas.width = size; aoCanvas.height = size;
+      const actx = aoCanvas.getContext('2d');
+      const aoImg = actx.createImageData(size, size);
+
+      for (let y = 0; y < size; y++) {
+        const v = y / size;
+        for (let x = 0; x < size; x++) {
+          const u = x / size;
+          // Organic domain-warped heightfield: soft circular folds + cobblestone micro-bumps
+          const warpX = fbm(u, v, 4, 3) * 0.14;
+          const warpY = fbm(u + 0.37, v + 0.61, 4, 3) * 0.14;
+          const ridgeWave = Math.sin((v + warpY) * Math.PI * 10.0) * 0.5 + 0.5;
+          const ridgeSoft = Math.pow(ridgeWave, 0.72);
+          const cobble = fbm(u + warpX, v + warpY, 8, 4);
+          const micro = fbm(u, v, 16, 2);
+          const capillaryField = Math.abs(fbm(u + warpX * 0.8, v + warpY * 0.8, 6, 3) - 0.5);
+          const vein = Math.pow(Math.max(0, 1.0 - capillaryField * 19.0), 2.5);
+
+          const h = THREE.MathUtils.clamp(ridgeSoft * 0.44 + cobble * 0.40 + micro * 0.16 - vein * 0.10, 0, 1);
+          heights[y * size + x] = h;
+
+          const p = (y * size + x) * 4;
+          // Albedo: pale moist ridge crests, deep vascular crimson creases & fine capillaries
+          const r = THREE.MathUtils.clamp(192 + h * 58 - vein * 68, 92, 250);
+          const g = THREE.MathUtils.clamp(132 + h * 68 - vein * 76, 52, 218);
+          const b = THREE.MathUtils.clamp(140 + h * 66 - vein * 62, 60, 224);
+          colImg.data[p] = r; colImg.data[p + 1] = g; colImg.data[p + 2] = b; colImg.data[p + 3] = 255;
+
+          // Roughness: wet pooled mucus in valleys (0.11-0.20), satin ridge tops (0.36-0.52)
+          const rough = THREE.MathUtils.clamp(0.11 + Math.pow(h, 1.25) * 0.36 + micro * 0.08 - vein * 0.05, 0.08, 0.58);
+          const rv = Math.round(rough * 255);
+          roughImg.data[p] = rv; roughImg.data[p + 1] = rv; roughImg.data[p + 2] = rv; roughImg.data[p + 3] = 255;
+
+          // AO: darken deep fold crevices & capillary grooves for rich volumetric depth
+          const ao = THREE.MathUtils.clamp(0.38 + Math.pow(h, 0.8) * 0.62 - vein * 0.14, 0.25, 1.0);
+          const av = Math.round(ao * 255);
+          aoImg.data[p] = av; aoImg.data[p + 1] = av; aoImg.data[p + 2] = av; aoImg.data[p + 3] = 255;
+        }
+      }
+      ctx.putImageData(colImg, 0, 0);
+      rctx.putImageData(roughImg, 0, 0);
+      actx.putImageData(aoImg, 0, 0);
+
+      // Soft branching translucent capillaries over albedo
       ctx.lineCap = 'round';
-      for (let v = 0; v < 36; v++) {
-        let vx = ((v * 113 + 31) % size);
-        let vy = ((v * 71 + 19) % size);
+      for (let i = 0; i < 24; i++) {
+        let vx = (i * 97 + 17) % size;
+        let vy = (i * 61 + 29) % size;
         ctx.beginPath();
         ctx.moveTo(vx, vy);
         for (let s = 0; s < 5; s++) {
-          const cx = vx + Math.sin(v * 2.3 + s * 1.4) * 14;
-          const cy = vy + Math.cos(v * 1.7 + s * 1.1) * 16;
-          vx += Math.sin(v * 2.3 + s * 1.4 + 0.5) * 20;
-          vy += Math.cos(v * 1.7 + s * 1.1 + 0.4) * 20;
+          const cx = vx + Math.sin(i * 2.1 + s * 1.4) * 12;
+          const cy = vy + Math.cos(i * 1.6 + s * 1.2) * 12;
+          vx += Math.sin(i * 2.1 + s * 1.4 + 0.5) * 16;
+          vy += Math.cos(i * 1.6 + s * 1.2 + 0.4) * 16;
           ctx.quadraticCurveTo(cx, cy, vx, vy);
         }
-        ctx.strokeStyle = 'rgba(138, 32, 52, 0.11)';
-        ctx.lineWidth = 1.0 + (v % 2) * 0.6;
+        ctx.strokeStyle = i % 3 === 0 ? 'rgba(115, 18, 36, 0.19)' : 'rgba(150, 34, 52, 0.14)';
+        ctx.lineWidth = 0.8 + (i % 3) * 0.45;
         ctx.stroke();
       }
 
-      // Wet specular dimples
-      for (let d = 0; d < 280; d++) {
-        const dx = (d * 173 + 29) % size;
-        const dy = (d * 211 + 67) % size;
-        const r = 4 + (d % 9);
-        const grad = bctx.createRadialGradient(dx, dy, 0, dx, dy, r);
-        grad.addColorStop(0, d % 2 === 0 ? 'rgba(255,255,255,0.18)' : 'rgba(20,20,20,0.18)');
-        grad.addColorStop(1, 'rgba(128,128,128,0)');
-        bctx.fillStyle = grad;
-        bctx.beginPath();
-        bctx.arc(dx, dy, r, 0, Math.PI * 2);
-        bctx.fill();
+      const normCanvas = heightToNormalCanvas(heights, size, 3.6);
+      const maxAniso = Math.min(4, renderer.capabilities.getMaxAnisotropy() || 1);
+
+      const makeTex = (canvas, isSRGB) => {
+        const tex = new THREE.CanvasTexture(canvas);
+        tex.wrapS = THREE.RepeatWrapping;
+        tex.wrapT = THREE.RepeatWrapping;
+        tex.repeat.set(4, 34);
+        tex.anisotropy = maxAniso;
+        tex.colorSpace = isSRGB ? THREE.SRGBColorSpace : THREE.NoColorSpace;
+        return tex;
+      };
+
+      const colorTex = makeTex(colCanvas, true);
+      const normalTex = makeTex(normCanvas, false);
+      const roughnessTex = makeTex(roughCanvas, false);
+      const aoTex = makeTex(aoCanvas, false);
+      aoTex.channel = 0;
+
+      return { colorTex, normalTex, roughnessTex, aoTex };
+    }
+
+    // Procedural brushed metal panel-seam & rivet texture for Hero Yellow Bio-Submarine
+    function createSubHullTextures() {
+      const size = 256;
+      const colC = document.createElement('canvas'); colC.width = size; colC.height = size;
+      const ctx = colC.getContext('2d');
+      const hData = new Float32Array(size * size).fill(0.5);
+      const rC = document.createElement('canvas'); rC.width = size; rC.height = size;
+      const rctx = rC.getContext('2d');
+
+      // Rich painted safety amber-yellow metal gradient
+      const g = ctx.createLinearGradient(0, 0, 0, size);
+      g.addColorStop(0.0, '#d97706');
+      g.addColorStop(0.28, '#f59e0b');
+      g.addColorStop(0.52, '#fbbf24');
+      g.addColorStop(0.75, '#f59e0b');
+      g.addColorStop(1.0, '#b45309');
+      ctx.fillStyle = g;
+      ctx.fillRect(0, 0, size, size);
+
+      rctx.fillStyle = '#484848'; // satin painted clearcoat metal
+      rctx.fillRect(0, 0, size, size);
+
+      // Subtle brushed metallic grain
+      for (let i = 0; i < 420; i++) {
+        const y = (i * 53) % size;
+        ctx.fillStyle = i % 2 === 0 ? 'rgba(255,255,255,0.035)' : 'rgba(80,35,0,0.04)';
+        ctx.fillRect(0, y, size, 1);
       }
 
-      const colorTex = new THREE.CanvasTexture(colCanvas);
-      colorTex.wrapS = THREE.RepeatWrapping;
-      colorTex.wrapT = THREE.RepeatWrapping;
-      colorTex.repeat.set(3, 28);
+      // Panel seam lines + recessed dark edges + rivet dots
+      const seamYs = [62, 128, 194];
+      seamYs.forEach(sy => {
+        ctx.fillStyle = 'rgba(72, 34, 6, 0.55)';
+        ctx.fillRect(0, sy, size, 2);
+        rctx.fillStyle = '#a0a0a0';
+        rctx.fillRect(0, sy, size, 2);
+        for (let x = 0; x < size; x++) {
+          hData[sy * size + x] = 0.15;
+          hData[((sy + 1) % size) * size + x] = 0.2;
+        }
+        for (let rx = 12; rx < size; rx += 24) {
+          ctx.fillStyle = 'rgba(255,244,210,0.55)';
+          ctx.beginPath(); ctx.arc(rx, sy - 6, 1.5, 0, Math.PI * 2); ctx.fill();
+          ctx.fillStyle = 'rgba(70,30,5,0.5)';
+          ctx.beginPath(); ctx.arc(rx, sy + 7, 1.4, 0, Math.PI * 2); ctx.fill();
+          hData[((sy - 6 + size) % size) * size + rx] = 0.85;
+        }
+      });
+
+      // Vertical hull plate seam
+      [64, 192].forEach(sx => {
+        ctx.fillStyle = 'rgba(72,34,6,0.38)';
+        ctx.fillRect(sx, 0, 2, size);
+        for (let y = 0; y < size; y++) hData[y * size + sx] = 0.22;
+      });
+
+      // Crisp research stripe band (white + dark teal hazard accent)
+      ctx.fillStyle = 'rgba(248, 250, 252, 0.90)';
+      ctx.fillRect(0, 146, size, 12);
+      ctx.fillStyle = '#0f172a';
+      for (let x = 0; x < size; x += 24) {
+        ctx.beginPath();
+        ctx.moveTo(x, 158); ctx.lineTo(x + 12, 158); ctx.lineTo(x + 18, 146); ctx.lineTo(x + 6, 146);
+        ctx.closePath();
+        ctx.fill();
+      }
+      ctx.fillStyle = '#0f172a';
+      ctx.font = 'bold 11px monospace';
+      ctx.fillText('HK-BIO', 14, 120);
+      ctx.fillText('HK-BIO', 142, 120);
+
+      const normC = heightToNormalCanvas(hData, size, 2.2);
+      const colorTex = new THREE.CanvasTexture(colC);
+      colorTex.wrapS = THREE.RepeatWrapping; colorTex.wrapT = THREE.ClampToEdgeWrapping;
       colorTex.colorSpace = THREE.SRGBColorSpace;
+      const normalTex = new THREE.CanvasTexture(normC);
+      normalTex.wrapS = THREE.RepeatWrapping; normalTex.wrapT = THREE.ClampToEdgeWrapping;
+      const roughnessTex = new THREE.CanvasTexture(rC);
+      roughnessTex.wrapS = THREE.RepeatWrapping; roughnessTex.wrapT = THREE.ClampToEdgeWrapping;
+      return { colorTex, normalTex, roughnessTex };
+    }
 
-      const bumpTex = new THREE.CanvasTexture(bumpCanvas);
-      bumpTex.wrapS = THREE.RepeatWrapping;
-      bumpTex.wrapT = THREE.RepeatWrapping;
-      bumpTex.repeat.set(3, 28);
-
-      return { colorTex, bumpTex };
+    // Subtle ivory-to-pearly enamel tooth texture
+    function createToothTexture() {
+      const c = document.createElement('canvas'); c.width = 64; c.height = 128;
+      const ctx = c.getContext('2d');
+      const g = ctx.createLinearGradient(0, 0, 0, 128);
+      g.addColorStop(0.0, '#e9dcc2'); // slightly warmer cervical enamel near gum
+      g.addColorStop(0.35, '#f8f2e4');
+      g.addColorStop(1.0, '#fffdfa'); // gleaming pearly crown tip
+      ctx.fillStyle = g;
+      ctx.fillRect(0, 0, 64, 128);
+      const tex = new THREE.CanvasTexture(c);
+      tex.colorSpace = THREE.SRGBColorSpace;
+      return tex;
     }
 
     const mucosaTex = createMucosaTextures();
+    const subHullTex = createSubHullTextures();
+    const toothEnamelTex = createToothTexture();
 
     // Helper: blended organ vertex color along t
     const organColorStops = STATIONS.map(s => ({ t: s.tFocus, col: new THREE.Color(s.wallColor) }));
@@ -2652,11 +2914,12 @@
       return organColorStops[organColorStops.length - 1].col.clone();
     }
 
-    // Build Digestive Tract Geometry with Vertex Colors & organic folds
+    // Build High-Resolution Organic Digestive Tract Geometry with FBM Sculpting, Baked AO & aInward attr
     function buildTractGeometry() {
       const positions = [];
       const uvs = [];
       const colors = [];
+      const inwards = [];
       const indices = [];
 
       for (let i = 0; i <= SEGMENTS; i++) {
@@ -2667,38 +2930,51 @@
         const baseR = radii[i];
         const col = getWallColor(t);
 
-        const isStomach = t > 0.24 && t < 0.39;
-        const isColon = t > 0.75 && t < 0.90;
-        const isOes = t > 0.11 && t < 0.22;
+        const wOes = smoothstep(0.095, 0.125, t) * (1.0 - smoothstep(0.21, 0.24, t));
+        const wStom = smoothstep(0.225, 0.26, t) * (1.0 - smoothstep(0.37, 0.405, t));
+        const wSmall = smoothstep(0.395, 0.43, t) * (1.0 - smoothstep(0.72, 0.755, t));
+        const wColon = smoothstep(0.735, 0.77, t) * (1.0 - smoothstep(0.895, 0.925, t));
 
         for (let j = 0; j <= RADIAL; j++) {
           const v = j / RADIAL;
           const theta = v * Math.PI * 2;
-          let r = baseR;
+          let disp = 0.0;
 
-          // Gentle organic cross-section sculpting (prevents pinched creases)
-          if (isStomach) {
-            r *= 1.0 + 0.04 * Math.sin(theta * 7 + t * 42) + 0.025 * Math.cos(theta * 5);
-          } else if (isColon) {
-            r *= 1.0 + 0.06 * Math.sin(theta * 3) + 0.03 * Math.sin(t * 130);
-          } else if (isOes) {
-            r *= 1.0 + 0.04 * Math.sin(theta * 6);
-          } else {
-            r *= 1.0 + 0.02 * Math.sin(theta * 6 + t * 50);
-          }
+          // Multi-octave per-organ anatomical sculpting (periodic in theta so seam stays invisible!)
+          // Oesophagus: deep longitudinal collapsed muscular pleats
+          disp += wOes * (0.068 * Math.sin(theta * 6 + t * 14) + 0.030 * Math.cos(theta * 11 - t * 22));
+          // Stomach: meandering irregular rugae folds + gastric mounding
+          disp += wStom * (
+            0.062 * Math.sin(theta * 5 + Math.sin(t * 36) * 1.4 + t * 28) +
+            0.036 * Math.cos(theta * 8 - t * 44) +
+            0.018 * Math.sin(theta * 13 + t * 88)
+          );
+          // Duodenum / Ileum: transverse circular plicae circulares folds
+          disp += wSmall * (
+            0.048 * Math.sin(t * 250 + Math.sin(theta * 3) * 0.45) +
+            0.022 * Math.sin(theta * 7 + t * 70)
+          );
+          // Colon: prominent bulging haustra pouches + 3 taeniae coli longitudinal bands
+          const haustra = Math.abs(Math.sin(t * 112)) * 0.085;
+          const taeniae = -Math.pow(Math.max(0, Math.cos(theta * 3)), 6.0) * 0.055;
+          disp += wColon * (haustra + taeniae + 0.024 * Math.sin(theta * 6 + t * 55));
+          // Subtle base organic irregularity everywhere
+          disp += 0.015 * Math.sin(theta * 5 + t * 48) + 0.010 * Math.cos(theta * 9 - t * 72);
 
+          const r = baseR * (1.0 + disp);
           const cos = Math.cos(theta);
           const sin = Math.sin(theta);
-          const vx = p.x + r * (cos * n.x + sin * b.x);
-          const vy = p.y + r * (cos * n.y + sin * b.y);
-          const vz = p.z + r * (cos * n.z + sin * b.z);
+          const dirX = cos * n.x + sin * b.x;
+          const dirY = cos * n.y + sin * b.y;
+          const dirZ = cos * n.z + sin * b.z;
 
-          positions.push(vx, vy, vz);
+          positions.push(p.x + r * dirX, p.y + r * dirY, p.z + r * dirZ);
+          inwards.push(-dirX, -dirY, -dirZ);
           uvs.push(v, t);
 
-          // Slightly darker ridges for natural internal depth
-          const shade = 0.88 + 0.14 * (0.5 + 0.5 * Math.sin(theta * 6 + t * 65));
-          colors.push(col.r * shade, col.g * shade, col.b * shade);
+          // Baked anatomical crease AO: recessed valleys (-disp) slightly darker, raised ridges brighter
+          const ao = THREE.MathUtils.clamp(0.84 + disp * 2.8, 0.50, 1.12);
+          colors.push(col.r * ao, col.g * ao, col.b * ao);
         }
       }
 
@@ -2718,10 +2994,11 @@
       geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
       geo.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
       geo.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
+      geo.setAttribute('aInward', new THREE.Float32BufferAttribute(inwards, 3));
       geo.setIndex(indices);
       geo.computeVertexNormals();
 
-      // Stitch normals across the longitudinal seam (j=0 and j=RADIAL)
+      // Stitch normals across longitudinal seam (j=0 and j=RADIAL)
       const normAttr = geo.attributes.normal;
       for (let i = 0; i <= SEGMENTS; i++) {
         const a = i * stride;
@@ -2739,30 +3016,130 @@
 
     const tractGeo = buildTractGeometry();
 
-    // Inner mucosal wall (MeshStandardMaterial keeps glossy organic depth with lower GPU load)
-    const innerTractMat = new THREE.MeshStandardMaterial({
+    // Inner mucosal wall: Wet clearcoat MeshPhysicalMaterial + custom GLSL fake-SSS & live peristalsis wave!
+    const mucosaUniforms = {
+      uTime: { value: 0 },
+      uPeriSpeed: { value: 1.0 },
+      uInflame: { value: 0.0 },
+      uLampPos: { value: new THREE.Vector3(0, 15, 5) },
+    };
+
+    const innerTractMat = new THREE.MeshPhysicalMaterial({
       vertexColors: true,
       map: mucosaTex.colorTex,
-      bumpMap: mucosaTex.bumpTex,
-      bumpScale: 0.14,
-      roughness: 0.32,
-      metalness: 0.05,
+      normalMap: mucosaTex.normalTex,
+      normalScale: new THREE.Vector2(1.35, 1.35),
+      roughnessMap: mucosaTex.roughnessTex,
+      roughness: 1.0,
+      aoMap: mucosaTex.aoTex,
+      aoMapIntensity: 0.92,
+      metalness: 0.0,
+      clearcoat: 0.92,
+      clearcoatRoughness: 0.14,
       side: THREE.BackSide,
     });
+    innerTractMat.customProgramCacheKey = () => 'mucosa-sss-peristalsis-v1';
+    innerTractMat.onBeforeCompile = (shader) => {
+      shader.uniforms.uTime = mucosaUniforms.uTime;
+      shader.uniforms.uPeriSpeed = mucosaUniforms.uPeriSpeed;
+      shader.uniforms.uInflame = mucosaUniforms.uInflame;
+      shader.uniforms.uLampPos = mucosaUniforms.uLampPos;
+
+      shader.vertexShader = shader.vertexShader
+        .replace(
+          '#include <common>',
+          `#include <common>
+          attribute vec3 aInward;
+          uniform float uTime;
+          uniform float uPeriSpeed;
+          varying float vTractT;
+          varying vec3 vMucWorldPos;
+          varying vec3 vMucInward;`
+        )
+        .replace(
+          '#include <begin_vertex>',
+          `#include <begin_vertex>
+          vTractT = uv.y;
+          vMucInward = aInward;
+
+          // Real muscular peristalsis constriction waves squeezing the oesophagus & colon walls!
+          float oesMask = smoothstep(0.11, 0.128, uv.y) * (1.0 - smoothstep(0.212, 0.23, uv.y));
+          float oesPhase = fract((uv.y - 0.11) * 14.0 - uTime * 0.42 * uPeriSpeed);
+          float oesRing = exp(-pow((oesPhase - 0.5) * 6.2, 2.0));
+          float squeeze = oesMask * oesRing * 0.16;
+
+          float colMask = smoothstep(0.745, 0.768, uv.y) * (1.0 - smoothstep(0.885, 0.905, uv.y));
+          float colPhase = fract((uv.y - 0.745) * 10.0 - uTime * 0.18 * uPeriSpeed);
+          float colRing = exp(-pow((colPhase - 0.5) * 5.0, 2.0));
+          squeeze += colMask * colRing * 0.14;
+
+          // Gentle living stomach churning wave
+          float stomMask = smoothstep(0.235, 0.265, uv.y) * (1.0 - smoothstep(0.365, 0.395, uv.y));
+          squeeze += stomMask * (0.045 * sin(uv.y * 95.0 - uTime * 2.1 * uPeriSpeed + uv.x * 12.566) + 0.02);
+
+          transformed += aInward * squeeze;
+          vMucWorldPos = (modelMatrix * vec4(transformed, 1.0)).xyz;`
+        );
+
+      shader.fragmentShader = shader.fragmentShader
+        .replace(
+          '#include <common>',
+          `#include <common>
+          uniform float uInflame;
+          uniform vec3 uLampPos;
+          varying float vTractT;
+          varying vec3 vMucWorldPos;
+          varying vec3 vMucInward;`
+        )
+        .replace(
+          '#include <opaque_fragment>',
+          `// Fake vascular Subsurface Scattering (SSS) + wet grazing mucus Fresnel sheen
+          vec3 mucViewDir = normalize(cameraPosition - vMucWorldPos);
+          vec3 mucN = normalize(vMucInward);
+          vec3 mucLightVec = uLampPos - vMucWorldPos;
+          float mucDist = length(mucLightVec);
+          vec3 mucL = mucLightVec / max(mucDist, 0.001);
+          float mucAtten = 1.0 / (1.0 + 0.065 * mucDist * mucDist);
+
+          float ndotv = clamp(dot(mucN, mucViewDir), 0.0, 1.0);
+          float fresnel = pow(1.0 - ndotv, 3.2);
+          float wrapDiff = clamp((dot(mucN, mucL) + 0.55) / 1.55, 0.0, 1.0);
+          float backScatter = pow(clamp(dot(-mucViewDir, mucL), 0.0, 1.0), 2.5);
+
+          // Organ-tinted warm crimson tissue scatter glow
+          vec3 sssTint = mix(vec3(0.95, 0.22, 0.26), vec3(0.88, 0.36, 0.16), smoothstep(0.24, 0.45, vTractT));
+          sssTint = mix(sssTint, vec3(0.82, 0.25, 0.32), smoothstep(0.55, 0.85, vTractT));
+          outgoingLight += sssTint * (wrapDiff * 0.18 + backScatter * 0.26 + fresnel * 0.22) * mucAtten;
+
+          // Wet mucus grazing specular glint
+          outgoingLight += vec3(1.0, 0.92, 0.90) * pow(1.0 - ndotv, 4.5) * wrapDiff * mucAtten * 0.34;
+
+          // Inflamed stomach mucosa when mucus shield is damaged
+          float stomInf = smoothstep(0.23, 0.26, vTractT) * (1.0 - smoothstep(0.37, 0.40, vTractT));
+          outgoingLight += vec3(0.75, 0.06, 0.04) * uInflame * stomInf * (0.45 + 0.55 * fresnel);
+
+          #include <opaque_fragment>`
+        );
+    };
+
     const innerTractMesh = new THREE.Mesh(tractGeo, innerTractMat);
     scene.add(innerTractMesh);
 
     // Outer translucent X-ray anatomical shell (visible in Overview mode!)
     const outerTractMat = new THREE.MeshPhysicalMaterial({
       vertexColors: true,
-      roughness: 0.32,
-      metalness: 0.05,
+      normalMap: mucosaTex.normalTex,
+      normalScale: new THREE.Vector2(0.45, 0.45),
+      roughness: 0.28,
+      metalness: 0.04,
+      clearcoat: 0.72,
+      clearcoatRoughness: 0.22,
       transparent: true,
-      opacity: 0.58,
+      opacity: 0.64,
       depthWrite: false,
       side: THREE.FrontSide,
-      emissive: new THREE.Color(0x162436),
-      emissiveIntensity: 0.35,
+      emissive: new THREE.Color(0x132032),
+      emissiveIntensity: 0.28,
     });
     const outerTractMesh = new THREE.Mesh(tractGeo, outerTractMat);
     outerTractMesh.visible = false;
@@ -2783,21 +3160,21 @@
     // --- 5a. Teeth, Gums, Tongue & Uvula inside the Mouth (framed clearly ahead at t ≈ 0.022–0.068) ---
     const mouthGroup = new THREE.Group();
     const toothMat = new THREE.MeshPhysicalMaterial({
-      color: 0xfffaf0,
-      emissive: 0x2a241b,
-      emissiveIntensity: 0.22,
-      roughness: 0.16,
+      color: 0xffffff,
+      map: toothEnamelTex,
+      roughness: 0.14,
       metalness: 0.0,
-      clearcoat: 0.95,
-      clearcoatRoughness: 0.08,
+      clearcoat: 1.0,
+      clearcoatRoughness: 0.06,
+      reflectivity: 0.9,
     });
     const gumMat = new THREE.MeshPhysicalMaterial({
-      color: 0xd94f6f,
-      emissive: 0x3b0f1b,
-      emissiveIntensity: 0.22,
-      roughness: 0.36,
-      clearcoat: 0.65,
-      clearcoatRoughness: 0.22,
+      color: 0xc94262,
+      normalMap: mucosaTex.normalTex,
+      normalScale: new THREE.Vector2(0.55, 0.55),
+      roughness: 0.30,
+      clearcoat: 0.85,
+      clearcoatRoughness: 0.16,
     });
 
     const fMouth = sampleFrame(0.036);
@@ -2814,7 +3191,76 @@
     const lowerJaw = new THREE.Group();
     toothAnchor.add(upperJaw, lowerJaw);
 
-    // Sculpted upper & lower U-shaped gum arches + 14 distinct teeth per jaw (28 total)
+    // Helper: sculpted organic tooth crowns (no raw boxes, cones, or cylinders!)
+    function makeSculptedIncisor(dirY) {
+      const geo = new THREE.SphereGeometry(0.16, 16, 14);
+      const pos = geo.attributes.position;
+      for (let i = 0; i < pos.count; i++) {
+        let x = pos.getX(i), y = pos.getY(i), z = pos.getZ(i);
+        const ny = y / 0.16; // -1..1
+        // Flatten labial-lingually & taper slightly wider toward biting edge
+        const widthMul = 0.72 + 0.18 * (dirY > 0 ? (1 - ny) * 0.5 : (1 + ny) * 0.5);
+        const depthMul = 0.36 + 0.32 * (dirY > 0 ? (1 + ny) * 0.5 : (1 - ny) * 0.5);
+        x *= widthMul;
+        y *= 1.42;
+        z *= depthMul;
+        // Slight outward labial curve
+        z -= 0.03 * (1 - ny * ny);
+        pos.setXYZ(i, x, y, z);
+      }
+      geo.computeVertexNormals();
+      return geo;
+    }
+
+    function makeSculptedCanine(dirY) {
+      const geo = new THREE.SphereGeometry(0.145, 16, 14);
+      const pos = geo.attributes.position;
+      for (let i = 0; i < pos.count; i++) {
+        let x = pos.getX(i), y = pos.getY(i), z = pos.getZ(i);
+        const ny = y / 0.145;
+        const tipT = dirY > 0 ? THREE.MathUtils.clamp(-ny, 0, 1) : THREE.MathUtils.clamp(ny, 0, 1);
+        const taper = 1.0 - 0.58 * Math.pow(tipT, 1.35);
+        x *= taper * 0.88;
+        z *= taper * 0.78;
+        y *= 1.65;
+        pos.setXYZ(i, x, y, z);
+      }
+      geo.computeVertexNormals();
+      return geo;
+    }
+
+    function makeSculptedMolar(rScale = 1.0, dirY = 1) {
+      const geo = new THREE.SphereGeometry(0.165 * rScale, 18, 14);
+      const pos = geo.attributes.position;
+      for (let i = 0; i < pos.count; i++) {
+        let x = pos.getX(i), y = pos.getY(i), z = pos.getZ(i);
+        const ny = y / (0.165 * rScale);
+        const crownSide = dirY > 0 ? ny < -0.15 : ny > 0.15;
+        if (crownSide) {
+          // 4 subtle rounded chewing cusps separated by occlusal cross-grooves
+          const cusp = Math.abs(Math.sin(x * 19.0)) * Math.abs(Math.sin(z * 19.0));
+          y += (dirY > 0 ? -1 : 1) * (0.045 * cusp - 0.025);
+          y *= 0.88;
+        }
+        x *= 1.08;
+        z *= 1.02;
+        y *= 1.18;
+        pos.setXYZ(i, x, y, z);
+      }
+      geo.computeVertexNormals();
+      return geo;
+    }
+
+    const incisorUpperGeo = makeSculptedIncisor(1);
+    const incisorLowerGeo = makeSculptedIncisor(-1);
+    const canineUpperGeo = makeSculptedCanine(1);
+    const canineLowerGeo = makeSculptedCanine(-1);
+    const premolarUpperGeo = makeSculptedMolar(0.92, 1);
+    const premolarLowerGeo = makeSculptedMolar(0.92, -1);
+    const molarUpperGeo = makeSculptedMolar(1.12, 1);
+    const molarLowerGeo = makeSculptedMolar(1.12, -1);
+
+    // Sculpted upper & lower U-shaped gum arches + scalloped gingival collars + 28 sculpted teeth
     const jawConfigs = [
       { grp: upperJaw, dirY: 1, baseY: 1.32 },
       { grp: lowerJaw, dirY: -1, baseY: -1.32 },
@@ -2830,110 +3276,161 @@
         gumPts.push(new THREE.Vector3(gx, gy, gz));
       }
       const gumCurve = new THREE.CatmullRomCurve3(gumPts);
-      const gumArch = new THREE.Mesh(new THREE.TubeGeometry(gumCurve, 28, 0.28, 12, false), gumMat);
+      const gumArch = new THREE.Mesh(new THREE.TubeGeometry(gumCurve, 36, 0.27, 16, false), gumMat);
       jc.grp.add(gumArch);
 
-      // 14 distinct teeth per arch (4 incisors, 2 canines, 8 premolars/molars)
+      // 14 distinct sculpted teeth per arch (4 incisors, 2 canines, 8 premolars/molars)
       for (let i = -7; i < 7; i++) {
-        const idxFromCenter = Math.abs(i + 0.5); // 0.5, 1.5, 2.5, 3.5, 4.5, 5.5, 6.5
+        const idxFromCenter = Math.abs(i + 0.5);
         const u = (i + 0.5) / 6.8;
         const angle = u * Math.PI * 0.56;
         const tx = Math.sin(angle) * 1.48;
         const tz = (1.0 - Math.cos(angle)) * 2.05 - 0.15;
-        const ty = jc.baseY * (0.90 + 0.06 * Math.abs(u)) - jc.dirY * 0.26;
+        const ty = jc.baseY * (0.90 + 0.06 * Math.abs(u)) - jc.dirY * 0.24;
 
         let toothGeo;
         if (idxFromCenter < 2.0) {
-          // Flat chisel-like Incisors (cut food)
-          toothGeo = new THREE.BoxGeometry(0.24, 0.42, 0.14, 2, 2, 2);
-          toothGeo.scale(1.0, 1.0, 0.92);
+          toothGeo = jc.dirY > 0 ? incisorUpperGeo : incisorLowerGeo;
         } else if (idxFromCenter < 3.0) {
-          // Pointed Canines (tear food)
-          toothGeo = new THREE.ConeGeometry(0.14, 0.50, 12);
-          if (jc.dirY > 0) toothGeo.rotateX(Math.PI);
+          toothGeo = jc.dirY > 0 ? canineUpperGeo : canineLowerGeo;
+        } else if (idxFromCenter > 4.5) {
+          toothGeo = jc.dirY > 0 ? molarUpperGeo : molarLowerGeo;
         } else {
-          // Broad sturdy Premolars & Molars (crush & grind food)
-          const rMolar = idxFromCenter > 4.5 ? 0.18 : 0.155;
-          toothGeo = new THREE.CylinderGeometry(rMolar * 0.94, rMolar * 1.06, 0.36, 12);
+          toothGeo = jc.dirY > 0 ? premolarUpperGeo : premolarLowerGeo;
         }
         const tooth = new THREE.Mesh(toothGeo, toothMat);
         tooth.position.set(tx, ty, tz);
         tooth.rotation.y = angle * 0.92;
-        tooth.rotation.x = jc.dirY * 0.08;
+        tooth.rotation.x = jc.dirY * 0.07;
+        tooth.castShadow = true;
         jc.grp.add(tooth);
       }
     }
 
-    // Soft bright headlamp helper inside the mouth so gleaming teeth always pop!
-    const mouthLight = new THREE.PointLight(0xfff5eb, 14, 14, 1.5);
-    mouthLight.position.set(0, 0.15, 0.5);
+    // Balanced warm clinical oral fill light (dramatic contrast without washing out wet mucosa)
+    const mouthLight = new THREE.PointLight(0xfff1e4, 7.2, 12, 1.8);
+    mouthLight.position.set(0, 0.18, 0.55);
     toothAnchor.add(mouthLight);
 
-    // Sculpted muscular tongue resting along floor of mouth + papillae bumps
+    // Sculpted muscular tongue with central median sulcus groove & tip taper
     const tongueMat = new THREE.MeshPhysicalMaterial({
-      color: 0xe05d78,
-      emissive: 0x380c17,
-      emissiveIntensity: 0.18,
-      roughness: 0.42,
-      clearcoat: 0.55,
-      clearcoatRoughness: 0.3,
+      color: 0xcc4766,
+      normalMap: mucosaTex.normalTex,
+      normalScale: new THREE.Vector2(0.85, 0.85),
+      roughnessMap: mucosaTex.roughnessTex,
+      roughness: 0.92,
+      clearcoat: 0.72,
+      clearcoatRoughness: 0.22,
     });
-    const tongue = new THREE.Mesh(new THREE.SphereGeometry(1.18, 24, 18), tongueMat);
-    tongue.scale.set(0.95, 0.38, 1.48);
-    tongue.position.set(0, -1.22, 0.95);
+    const tongueGeo = new THREE.SphereGeometry(1.18, 32, 24);
+    const tPos = tongueGeo.attributes.position;
+    for (let i = 0; i < tPos.count; i++) {
+      let x = tPos.getX(i), y = tPos.getY(i), z = tPos.getZ(i);
+      const nz = z / 1.18; // -1 (front tip) .. +1 (back root)
+      const taper = 0.72 + 0.34 * smoothstep(-1.0, 0.45, nz);
+      x *= 0.94 * taper;
+      y *= 0.36;
+      z *= 1.48;
+      // Central longitudinal sulcus groove on top surface
+      if (y > 0) {
+        const groove = Math.exp(-Math.pow(x / 0.22, 2)) * 0.085;
+        y -= groove;
+      }
+      tPos.setXYZ(i, x, y, z);
+    }
+    tongueGeo.computeVertexNormals();
+    const tongue = new THREE.Mesh(tongueGeo, tongueMat);
+    tongue.position.set(0, -1.24, 0.95);
     toothAnchor.add(tongue);
 
-    // Subtle taste papillae bumps on top of tongue
-    const papillaGeo = new THREE.SphereGeometry(0.055, 8, 6);
-    const papillaMat = new THREE.MeshStandardMaterial({ color: 0xf47b93, roughness: 0.55 });
-    for (let p = 0; p < 22; p++) {
+    // Soft varied fungiform papillae across dorsum of tongue
+    const papillaGeo = new THREE.SphereGeometry(0.042, 8, 6);
+    const papillaMat = new THREE.MeshPhysicalMaterial({ color: 0xe86d8a, roughness: 0.42, clearcoat: 0.65 });
+    for (let p = 0; p < 34; p++) {
       const pa = (p * 2.3999) % (Math.PI * 2);
-      const pr = 0.22 + (p / 22) * 0.72;
+      const pr = 0.16 + (p / 34) * 0.76;
+      const px = Math.cos(pa) * pr * 0.78;
+      const pz = 0.95 + Math.sin(pa) * pr * 1.18;
       const pap = new THREE.Mesh(papillaGeo, papillaMat);
-      pap.position.set(Math.cos(pa) * pr * 0.9, -0.78 + (1 - pr) * 0.04, 0.95 + Math.sin(pa) * pr * 1.15);
+      pap.scale.setScalar(0.75 + (p % 4) * 0.18);
+      pap.position.set(px, -0.84 + (1 - pr) * 0.03 - Math.exp(-Math.pow(px / 0.22, 2)) * 0.06, pz);
       toothAnchor.add(pap);
     }
 
-    // Soft palate & realistic dangling uvula at the back of the oral cavity
-    const uvula = new THREE.Mesh(new THREE.CapsuleGeometry(0.11, 0.24, 8, 12), gumMat);
+    // Soft palate & organic dangling uvula at back of oral cavity
+    const uvulaPts = [
+      new THREE.Vector2(0.01, -0.22),
+      new THREE.Vector2(0.09, -0.15),
+      new THREE.Vector2(0.11, -0.02),
+      new THREE.Vector2(0.09, 0.16),
+      new THREE.Vector2(0.15, 0.28),
+    ];
+    const uvula = new THREE.Mesh(new THREE.LatheGeometry(uvulaPts, 16), gumMat);
     uvula.position.set(0, 1.24, 2.35);
     toothAnchor.add(uvula);
 
     mouthGroup.add(toothAnchor);
     scene.add(mouthGroup);
 
-    // --- 5b. Accessory Organs (Liver, Gall Bladder, Pancreas + Ducts) ---
+    // --- 5b. Accessory Organs (Sculpted Liver, Pear Gall Bladder, Lobulated Pancreas + Ducts) ---
     const accessoryGroup = new THREE.Group();
 
-    // Liver (viewer LEFT = -X, anatomical right upper abdomen)
     const liverMat = new THREE.MeshPhysicalMaterial({
-      color: 0x7f2626,
-      roughness: 0.36,
-      clearcoat: 0.5,
-      transparent: true,
-      opacity: 0.82,
-    });
-    const liverR = new THREE.Mesh(new THREE.SphereGeometry(2.65, 26, 20), liverMat);
-    liverR.scale.set(1.22, 0.82, 0.78);
-    liverR.position.set(-4.9, 3.0, 0.5);
-    liverR.rotation.z = 0.24;
-    const liverL = new THREE.Mesh(new THREE.SphereGeometry(1.9, 22, 16), liverMat);
-    liverL.scale.set(1.25, 0.62, 0.66);
-    liverL.position.set(-1.9, 3.6, 0.8);
-    liverL.rotation.z = -0.28;
-    accessoryGroup.add(liverR, liverL);
-
-    // Gall Bladder (emerald-green pear sac beneath liver)
-    const gbMat = new THREE.MeshPhysicalMaterial({
-      color: 0x10b981,
-      emissive: 0x065f46,
-      emissiveIntensity: 0.45,
-      roughness: 0.25,
-      clearcoat: 0.7,
+      color: 0x7c2024,
+      normalMap: mucosaTex.normalTex,
+      normalScale: new THREE.Vector2(0.45, 0.45),
+      roughness: 0.28,
+      clearcoat: 0.78,
+      clearcoatRoughness: 0.16,
       transparent: true,
       opacity: 0.88,
     });
-    const gallBladder = new THREE.Mesh(new THREE.CapsuleGeometry(0.62, 0.9, 10, 16), gbMat);
+    // Sculpted wedge-shaped two-lobe organic liver (viewer LEFT = -X)
+    const liverGeo = new THREE.SphereGeometry(2.65, 36, 26);
+    const lPos = liverGeo.attributes.position;
+    for (let i = 0; i < lPos.count; i++) {
+      let x = lPos.getX(i), y = lPos.getY(i), z = lPos.getZ(i);
+      const nx = x / 2.65; // -1 (right edge) .. +1 (left tapered apex)
+      const taperY = THREE.MathUtils.lerp(1.05, 0.34, smoothstep(-0.35, 1.0, nx));
+      const taperZ = THREE.MathUtils.lerp(0.86, 0.44, smoothstep(-0.25, 1.0, nx));
+      x *= 1.65;
+      y *= 0.82 * taperY;
+      z *= 0.74 * taperZ;
+      // Diaphragmatic dome above, concave visceral arch below
+      y += Math.sin((nx + 0.3) * 2.1) * 0.25;
+      if (y < 0) y *= 0.72;
+      lPos.setXYZ(i, x, y, z);
+    }
+    liverGeo.computeVertexNormals();
+    const liverMesh = new THREE.Mesh(liverGeo, liverMat);
+    liverMesh.position.set(-3.7, 3.25, 0.6);
+    liverMesh.rotation.z = 0.18;
+    liverMesh.castShadow = true;
+    accessoryGroup.add(liverMesh);
+
+    // Pear-shaped sculpted Gall Bladder (LatheGeometry)
+    const gbPts = [
+      new THREE.Vector2(0.01, -0.78),
+      new THREE.Vector2(0.42, -0.62),
+      new THREE.Vector2(0.62, -0.25),
+      new THREE.Vector2(0.56, 0.20),
+      new THREE.Vector2(0.32, 0.56),
+      new THREE.Vector2(0.16, 0.80),
+      new THREE.Vector2(0.01, 0.84),
+    ];
+    const gbMat = new THREE.MeshPhysicalMaterial({
+      color: 0x059669,
+      emissive: 0x064e3b,
+      emissiveIntensity: 0.38,
+      normalMap: mucosaTex.normalTex,
+      normalScale: new THREE.Vector2(0.35, 0.35),
+      roughness: 0.22,
+      clearcoat: 0.88,
+      clearcoatRoughness: 0.14,
+      transparent: true,
+      opacity: 0.90,
+    });
+    const gallBladder = new THREE.Mesh(new THREE.LatheGeometry(gbPts, 24), gbMat);
     gallBladder.position.set(-3.9, 0.9, 1.3);
     gallBladder.rotation.z = -0.45;
     accessoryGroup.add(gallBladder);
@@ -2946,29 +3443,44 @@
       fDuoBile.pos.clone(),
     ]);
     const bileDuct = new THREE.Mesh(
-      new THREE.TubeGeometry(bileDuctCurve, 22, 0.19, 10, false),
+      new THREE.TubeGeometry(bileDuctCurve, 24, 0.18, 12, false),
       new THREE.MeshPhysicalMaterial({
-        color: 0x34d399,
-        emissive: 0x059669,
-        emissiveIntensity: 0.55,
-        roughness: 0.28,
+        color: 0x10b981,
+        emissive: 0x047857,
+        emissiveIntensity: 0.42,
+        roughness: 0.24,
+        clearcoat: 0.7,
       })
     );
     accessoryGroup.add(bileDuct);
 
-    // Pancreas (golden leaf gland behind/below stomach)
+    // Lobulated organic leaf-shaped Pancreas behind/below stomach
+    const pancCurve = new THREE.CatmullRomCurve3([
+      new THREE.Vector3(-1.3, -2.25, -1.2),
+      new THREE.Vector3(0.4, -2.0, -1.55),
+      new THREE.Vector3(2.2, -1.75, -1.75),
+      new THREE.Vector3(3.6, -1.45, -1.5),
+    ]);
+    const pancGeo = new THREE.TubeGeometry(pancCurve, 32, 0.62, 16, false);
+    const pPos = pancGeo.attributes.position;
+    for (let i = 0; i < pPos.count; i++) {
+      const px = pPos.getX(i), py = pPos.getY(i), pz = pPos.getZ(i);
+      const lob = 0.08 * Math.sin(px * 4.8) * Math.cos(py * 5.2);
+      pPos.setXYZ(i, px, py + lob, pz * 0.92 + lob * 0.6);
+    }
+    pancGeo.computeVertexNormals();
     const pancMat = new THREE.MeshPhysicalMaterial({
-      color: 0xf59e0b,
-      emissive: 0x78350f,
-      emissiveIntensity: 0.28,
-      roughness: 0.48,
+      color: 0xd99124,
+      emissive: 0x6b350b,
+      emissiveIntensity: 0.18,
+      normalMap: mucosaTex.normalTex,
+      normalScale: new THREE.Vector2(0.7, 0.7),
+      roughness: 0.42,
+      clearcoat: 0.45,
       transparent: true,
-      opacity: 0.86,
+      opacity: 0.90,
     });
-    const pancreas = new THREE.Mesh(new THREE.CapsuleGeometry(0.75, 4.1, 10, 16), pancMat);
-    pancreas.position.set(1.3, -2.1, -1.6);
-    pancreas.rotation.z = Math.PI * 0.47;
-    pancreas.scale.set(0.92, 1.0, 0.6);
+    const pancreas = new THREE.Mesh(pancGeo, pancMat);
     accessoryGroup.add(pancreas);
 
     const pancDuctCurve = new THREE.CatmullRomCurve3([
@@ -2976,8 +3488,8 @@
       fDuoBile.pos.clone().add(new THREE.Vector3(0, -0.35, -0.2)),
     ]);
     const pancDuct = new THREE.Mesh(
-      new THREE.TubeGeometry(pancDuctCurve, 12, 0.15, 8, false),
-      new THREE.MeshPhysicalMaterial({ color: 0xfcd34d, emissive: 0xb45309, emissiveIntensity: 0.4 })
+      new THREE.TubeGeometry(pancDuctCurve, 12, 0.14, 10, false),
+      new THREE.MeshPhysicalMaterial({ color: 0xfbbf24, emissive: 0x92400e, emissiveIntensity: 0.35, roughness: 0.28 })
     );
     accessoryGroup.add(pancDuct);
     accessoryGroup.visible = false;
@@ -2995,11 +3507,11 @@
     bileJetGroup.add(bileNozzle);
 
     const bileStream = new THREE.Mesh(
-      new THREE.ConeGeometry(0.45, 2.2, 16, 1, true),
+      new THREE.ConeGeometry(0.42, 2.1, 20, 1, true),
       new THREE.MeshBasicMaterial({
-        color: 0x34d399,
+        color: 0x10b981,
         transparent: true,
-        opacity: 0.42,
+        opacity: 0.24,
         blending: THREE.AdditiveBlending,
         depthWrite: false,
         side: THREE.DoubleSide,
@@ -3013,19 +3525,19 @@
     bileJetGroup.add(bileStream);
     scene.add(bileJetGroup);
 
-    // --- 5c. Animated Peristalsis Wave Rings (Oesophagus, Stomach & Colon) ---
+    // --- 5c. Subtle Muscular Wave Cue Rings (actual mucosal wall now squeezes live via GLSL!) ---
     const ringMatOes = new THREE.MeshStandardMaterial({
-      color: 0xffa6bd,
-      emissive: 0xf43f5e,
-      emissiveIntensity: 0.25,
+      color: 0xffb3c1,
+      emissive: 0xc22548,
+      emissiveIntensity: 0.14,
       transparent: true,
-      opacity: 0.36,
-      roughness: 0.4,
+      opacity: 0.09,
+      roughness: 0.35,
       depthWrite: false,
     });
     const periRings = [];
     for (let i = 0; i < 6; i++) {
-      const mesh = new THREE.Mesh(new THREE.TorusGeometry(1.0, 0.14, 12, 32), ringMatOes);
+      const mesh = new THREE.Mesh(new THREE.TorusGeometry(1.0, 0.08, 12, 36), ringMatOes);
       scene.add(mesh);
       periRings.push({ mesh, phase: i / 6 });
     }
@@ -3061,12 +3573,14 @@
     const villusGeo = new THREE.CapsuleGeometry(0.12, 0.42, 4, 7);
     // Shift capsule base to y=0 so it protrudes inward cleanly
     villusGeo.translate(0, 0.28, 0);
-    const villusMat = new THREE.MeshStandardMaterial({
-      color: 0xf29aa4,
-      emissive: 0x45121e,
-      emissiveIntensity: 0.18,
-      roughness: 0.42,
-      metalness: 0.04,
+    const villusMat = new THREE.MeshPhysicalMaterial({
+      color: 0xe68492,
+      emissive: 0x3b0e18,
+      emissiveIntensity: 0.14,
+      roughness: 0.34,
+      clearcoat: 0.65,
+      clearcoatRoughness: 0.22,
+      metalness: 0.0,
     });
     const villiMesh = new THREE.InstancedMesh(villusGeo, villusMat, VILLI_COUNT);
     const dummy = new THREE.Object3D();
@@ -3092,13 +3606,16 @@
     villiMesh.instanceMatrix.needsUpdate = true;
     scene.add(villiMesh);
 
-    // --- 5f. Stomach Bubbling Acidic Pool Glow (subtle ambient glow spheres) ---
+    // --- 5f. Stomach Bubbling Acidic Gastric Mist & Foam ---
     const acidOrbGroup = new THREE.Group();
-    const acidOrbMat = new THREE.MeshBasicMaterial({
-      color: 0xa3e635,
+    const acidOrbMat = new THREE.MeshPhysicalMaterial({
+      color: 0xbef264,
+      emissive: 0x4d7c0f,
+      emissiveIntensity: 0.25,
       transparent: true,
-      opacity: 0.24,
-      blending: THREE.AdditiveBlending,
+      opacity: 0.20,
+      roughness: 0.15,
+      clearcoat: 1.0,
       depthWrite: false,
     });
     for (let i = 0; i < 18; i++) {
@@ -3118,93 +3635,143 @@
       const sub = new THREE.Group();
 
       const yellowHull = new THREE.MeshPhysicalMaterial({
-        color: 0xfbbf24,
-        metalness: 0.38,
-        roughness: 0.26,
-        clearcoat: 0.9,
-        clearcoatRoughness: 0.1,
+        color: 0xffffff,
+        map: subHullTex.colorTex,
+        normalMap: subHullTex.normalTex,
+        normalScale: new THREE.Vector2(0.85, 0.85),
+        roughnessMap: subHullTex.roughnessTex,
+        roughness: 0.92,
+        metalness: 0.42,
+        clearcoat: 0.92,
+        clearcoatRoughness: 0.12,
       });
       const darkMetal = new THREE.MeshStandardMaterial({
         color: 0x1e293b,
-        metalness: 0.78,
-        roughness: 0.32,
+        metalness: 0.84,
+        roughness: 0.28,
+      });
+      const brassMat = new THREE.MeshStandardMaterial({
+        color: 0xe5b869,
+        metalness: 0.90,
+        roughness: 0.24,
       });
       const canopyGlass = new THREE.MeshPhysicalMaterial({
         color: 0x38bdf8,
         emissive: 0x0ea5e9,
-        emissiveIntensity: 0.55,
-        roughness: 0.08,
-        metalness: 0.1,
+        emissiveIntensity: 0.48,
+        roughness: 0.06,
+        metalness: 0.08,
         transparent: true,
-        opacity: 0.78,
+        opacity: 0.72,
         clearcoat: 1.0,
+        clearcoatRoughness: 0.04,
       });
+      const lampLensMat = new THREE.MeshBasicMaterial({
+        color: 0xffffff,
+      });
+      lampLensMat.color.setRGB(1.9, 1.85, 1.65); // HDR bright to trigger subtle bloom!
 
       // Streamlined hull using LatheGeometry along +Z forward
       const hullPts = [
-        new THREE.Vector2(0.02, -0.82),
-        new THREE.Vector2(0.24, -0.72),
+        new THREE.Vector2(0.02, -0.84),
+        new THREE.Vector2(0.24, -0.74),
         new THREE.Vector2(0.39, -0.45),
         new THREE.Vector2(0.46, 0.0),
         new THREE.Vector2(0.42, 0.38),
         new THREE.Vector2(0.28, 0.64),
-        new THREE.Vector2(0.02, 0.74),
+        new THREE.Vector2(0.02, 0.76),
       ];
-      const hullGeo = new THREE.LatheGeometry(hullPts, 28);
+      const hullGeo = new THREE.LatheGeometry(hullPts, 36);
       hullGeo.rotateX(Math.PI / 2); // align nose along +Z
       const hull = new THREE.Mesh(hullGeo, yellowHull);
       hull.castShadow = true;
       sub.add(hull);
 
-      // Titanium trim ring
-      const trim = new THREE.Mesh(new THREE.TorusGeometry(0.455, 0.036, 10, 28), darkMetal);
+      // Titanium trim rings & dorsal hatch collar
+      const trim = new THREE.Mesh(new THREE.TorusGeometry(0.458, 0.032, 12, 36), darkMetal);
       trim.position.z = 0.08;
       sub.add(trim);
+      const rearTrim = new THREE.Mesh(new THREE.TorusGeometry(0.365, 0.022, 10, 32), brassMat);
+      rearTrim.position.z = -0.48;
+      sub.add(rearTrim);
 
-      // Glowing aqua cockpit bubble dome at front (+Z)
-      const dome = new THREE.Mesh(new THREE.SphereGeometry(0.30, 22, 16), canopyGlass);
+      // Side ballast pods
+      for (const sx of [-0.39, 0.39]) {
+        const pod = new THREE.Mesh(new THREE.CapsuleGeometry(0.11, 0.48, 8, 16), darkMetal);
+        pod.rotation.x = Math.PI / 2;
+        pod.position.set(sx, -0.14, -0.06);
+        sub.add(pod);
+        const podCap = new THREE.Mesh(new THREE.SphereGeometry(0.075, 10, 8), lampLensMat);
+        podCap.position.set(sx, -0.14, 0.28);
+        sub.add(podCap);
+      }
+
+      // Glowing aqua cockpit bubble dome + brushed metal viewport collar
+      const dome = new THREE.Mesh(new THREE.SphereGeometry(0.30, 28, 20), canopyGlass);
       dome.position.set(0, 0.14, 0.42);
       dome.scale.set(1.0, 0.82, 1.05);
       sub.add(dome);
+      const collar = new THREE.Mesh(new THREE.TorusGeometry(0.275, 0.026, 10, 28), darkMetal);
+      collar.position.set(0, 0.08, 0.37);
+      collar.rotation.x = -0.35;
+      sub.add(collar);
 
-      // Conning tower / dorsal fin
-      const tower = new THREE.Mesh(new THREE.CapsuleGeometry(0.11, 0.24, 6, 12), yellowHull);
+      // Dual front brass headlamp bezels
+      for (const sx of [-0.21, 0.21]) {
+        const bezel = new THREE.Mesh(new THREE.CylinderGeometry(0.065, 0.075, 0.12, 14), brassMat);
+        bezel.rotation.x = Math.PI / 2;
+        bezel.position.set(sx, -0.04, 0.64);
+        sub.add(bezel);
+        const lens = new THREE.Mesh(new THREE.SphereGeometry(0.052, 10, 8), lampLensMat);
+        lens.position.set(sx, -0.04, 0.69);
+        sub.add(lens);
+      }
+
+      // Conning tower / dorsal fin + beacon
+      const tower = new THREE.Mesh(new THREE.CapsuleGeometry(0.11, 0.24, 8, 14), yellowHull);
       tower.position.set(0, 0.47, -0.05);
       tower.scale.set(0.85, 1, 1.6);
       sub.add(tower);
 
-      const beacon = new THREE.Mesh(
-        new THREE.SphereGeometry(0.055, 10, 10),
-        new THREE.MeshBasicMaterial({ color: 0x5eead4 })
-      );
+      const beaconMat = new THREE.MeshBasicMaterial({ color: 0x5eead4 });
+      beaconMat.color.setRGB(0.65, 1.75, 1.55); // soft HDR glow
+      const beacon = new THREE.Mesh(new THREE.SphereGeometry(0.052, 10, 10), beaconMat);
       beacon.position.set(0, 0.68, -0.05);
       sub.add(beacon);
 
+      // Rear vertical rudder stabilizer
+      const rudder = new THREE.Mesh(new THREE.BoxGeometry(0.036, 0.38, 0.26), darkMetal);
+      rudder.position.set(0, 0.24, -0.68);
+      rudder.rotation.x = -0.25;
+      sub.add(rudder);
+
       // Side dive planes / wings
-      const wingGeo = new THREE.BoxGeometry(1.18, 0.05, 0.30);
-      const wing = new THREE.Mesh(wingGeo, darkMetal);
+      const wing = new THREE.Mesh(new THREE.BoxGeometry(1.16, 0.046, 0.28), darkMetal);
       wing.position.set(0, -0.02, -0.08);
       sub.add(wing);
 
-      // Navigation wingtip lights (red port, green starboard)
-      const portLight = new THREE.Mesh(new THREE.SphereGeometry(0.04, 8, 8), new THREE.MeshBasicMaterial({ color: 0xf43f5e }));
-      portLight.position.set(-0.6, -0.02, -0.02);
-      const stbdLight = new THREE.Mesh(new THREE.SphereGeometry(0.04, 8, 8), new THREE.MeshBasicMaterial({ color: 0x34d399 }));
-      stbdLight.position.set(0.6, -0.02, -0.02);
+      // Navigation wingtip lights (HDR red port, green starboard)
+      const portMat = new THREE.MeshBasicMaterial({ color: 0xf43f5e });
+      portMat.color.setRGB(1.8, 0.35, 0.55);
+      const stbdMat = new THREE.MeshBasicMaterial({ color: 0x34d399 });
+      stbdMat.color.setRGB(0.35, 1.75, 1.0);
+      const portLight = new THREE.Mesh(new THREE.SphereGeometry(0.036, 8, 8), portMat);
+      portLight.position.set(-0.58, -0.02, -0.02);
+      const stbdLight = new THREE.Mesh(new THREE.SphereGeometry(0.036, 8, 8), stbdMat);
+      stbdLight.position.set(0.58, -0.02, -0.02);
       sub.add(portLight, stbdLight);
 
-      // Twin rear propellers
+      // Twin rear propellers inside shrouds
       const props = [];
       for (const sx of [-0.24, 0.24]) {
-        const shroud = new THREE.Mesh(new THREE.TorusGeometry(0.16, 0.028, 8, 18), darkMetal);
+        const shroud = new THREE.Mesh(new THREE.TorusGeometry(0.16, 0.026, 10, 22), darkMetal);
         shroud.position.set(sx, -0.03, -0.78);
         sub.add(shroud);
 
         const propGroup = new THREE.Group();
         propGroup.position.set(sx, -0.03, -0.78);
-        const bladeMat = new THREE.MeshStandardMaterial({ color: 0xfde68a, metalness: 0.85, roughness: 0.25 });
         for (let b = 0; b < 3; b++) {
-          const blade = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.05, 0.015), bladeMat);
+          const blade = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.046, 0.015), brassMat);
           blade.rotation.z = (b / 3) * Math.PI * 2;
           blade.rotation.x = 0.35;
           propGroup.add(blade);
@@ -3213,29 +3780,38 @@
         props.push(propGroup);
       }
 
-      // Soft volumetric headlight cones pointing forward (+Z)
+      // Subtle volumetric headlight cones pointing forward (+Z)
       const coneMat = new THREE.MeshBasicMaterial({
-        color: 0xe0f7ff,
+        color: 0xe6f6ff,
         transparent: true,
-        opacity: 0.085,
+        opacity: 0.055,
         blending: THREE.AdditiveBlending,
         depthWrite: false,
         side: THREE.DoubleSide,
       });
-      for (const sx of [-0.18, 0.18]) {
-        const beam = new THREE.Mesh(new THREE.ConeGeometry(1.1, 6.0, 18, 1, true), coneMat);
+      for (const sx of [-0.19, 0.19]) {
+        const beam = new THREE.Mesh(new THREE.ConeGeometry(1.15, 6.4, 20, 1, true), coneMat);
         beam.rotation.x = -Math.PI / 2;
-        beam.position.set(sx, -0.05, 3.6);
+        beam.position.set(sx, -0.04, 3.85);
         sub.add(beam);
       }
 
-      // Real Three.js headlight illuminating organic mucosa ahead!
-      const headLight = new THREE.PointLight(0xeef8ff, 18, 22, 1.35);
-      headLight.position.set(0, 0.25, 2.2);
+      // Dramatic clinical Endoscope SpotLight beaming forward onto wet normal-mapped folds!
+      const spotLight = new THREE.SpotLight(0xfff4e8, 36, 24, Math.PI * 0.36, 0.82, 1.55);
+      spotLight.position.set(0, 0.05, 0.72);
+      const spotTarget = new THREE.Object3D();
+      spotTarget.position.set(0, 0.0, 6.5);
+      sub.add(spotLight, spotTarget);
+      spotLight.target = spotTarget;
+
+      // Soft warm near-field fill light (also feeds SSS shader uLampPos)
+      const headLight = new THREE.PointLight(0xffeedd, 10, 16, 1.6);
+      headLight.position.set(0, 0.28, 1.9);
       sub.add(headLight);
 
-      const trailLight = new THREE.PointLight(0x38bdf8, 8, 10, 1.5);
-      trailLight.position.set(0, 0.2, -1.4);
+      // Cool aqua thruster rim light so yellow hull silhouette separates clearly from dark tunnel!
+      const trailLight = new THREE.PointLight(0x38bdf8, 9, 10, 1.6);
+      trailLight.position.set(0, 0.25, -1.6);
       sub.add(trailLight);
 
       // Glowing Bio-Scanner pulse ring at front nose (+Z)
@@ -3247,11 +3823,11 @@
         depthWrite: false,
         side: THREE.DoubleSide,
       });
-      const scanRing = new THREE.Mesh(new THREE.RingGeometry(0.42, 0.58, 28), scanRingMat);
+      const scanRing = new THREE.Mesh(new THREE.RingGeometry(0.42, 0.58, 32), scanRingMat);
       scanRing.position.set(0, 0, 0.85);
       sub.add(scanRing);
 
-      sub.userData = { props, beacon, headLight, coneMat, scanRing, scanRingMat };
+      sub.userData = { props, beacon, headLight, spotLight, coneMat, scanRing, scanRingMat };
       return sub;
     }
 
@@ -3630,19 +4206,64 @@
       return sc;
     }
 
-    // Scene lighting for dramatic bio-discovery depth
-    const hemiLight = new THREE.HemisphereLight(0xffdde8, 0x16243b, 0.95);
+    // Scene lighting for dramatic endoscopic bio-discovery depth
+    const hemiLight = new THREE.HemisphereLight(0xffd7dc, 0x0d1522, 0.28);
     scene.add(hemiLight);
 
-    const overviewKey = new THREE.DirectionalLight(0xfff4ea, 2.2);
+    const overviewKey = new THREE.DirectionalLight(0xfff4ea, 2.4);
     overviewKey.position.set(16, 22, 24);
     overviewKey.castShadow = true;
     overviewKey.shadow.mapSize.set(1024, 1024);
+    overviewKey.shadow.bias = -0.0005;
     scene.add(overviewKey);
 
-    const overviewRim = new THREE.DirectionalLight(0x38bdf8, 1.1);
+    const overviewRim = new THREE.DirectionalLight(0x38bdf8, 1.35);
     overviewRim.position.set(-18, -10, -16);
     scene.add(overviewRim);
+
+    // Floating microscopic mucus / chyme bokeh particles inside the lumen (adds instant fluid depth!)
+    function createBokehTexture() {
+      const c = document.createElement('canvas'); c.width = 64; c.height = 64;
+      const ctx = c.getContext('2d');
+      const g = ctx.createRadialGradient(32, 32, 2, 32, 32, 30);
+      g.addColorStop(0.0, 'rgba(255, 248, 240, 0.95)');
+      g.addColorStop(0.35, 'rgba(255, 224, 212, 0.45)');
+      g.addColorStop(1.0, 'rgba(255, 210, 200, 0.0)');
+      ctx.fillStyle = g;
+      ctx.fillRect(0, 0, 64, 64);
+      const tex = new THREE.CanvasTexture(c);
+      tex.colorSpace = THREE.SRGBColorSpace;
+      return tex;
+    }
+
+    const DEBRIS_COUNT = 320;
+    const debrisPositions = new Float32Array(DEBRIS_COUNT * 3);
+    const debrisSeeds = new Float32Array(DEBRIS_COUNT * 3);
+    for (let i = 0; i < DEBRIS_COUNT; i++) {
+      const t = 0.01 + Math.random() * 0.97;
+      const f = sampleFrame(t);
+      const ang = Math.random() * Math.PI * 2;
+      const rf = Math.sqrt(Math.random()) * f.rad * 0.78;
+      debrisPositions[i * 3]     = f.pos.x + (Math.cos(ang) * f.nor.x + Math.sin(ang) * f.bin.x) * rf;
+      debrisPositions[i * 3 + 1] = f.pos.y + (Math.cos(ang) * f.nor.y + Math.sin(ang) * f.bin.y) * rf;
+      debrisPositions[i * 3 + 2] = f.pos.z + (Math.cos(ang) * f.nor.z + Math.sin(ang) * f.bin.z) * rf;
+      debrisSeeds[i * 3]     = t;
+      debrisSeeds[i * 3 + 1] = ang;
+      debrisSeeds[i * 3 + 2] = rf / Math.max(0.5, f.rad);
+    }
+    const debrisGeo = new THREE.BufferGeometry();
+    debrisGeo.setAttribute('position', new THREE.BufferAttribute(debrisPositions, 3));
+    const debrisMat = new THREE.PointsMaterial({
+      size: 0.16,
+      map: createBokehTexture(),
+      transparent: true,
+      opacity: 0.36,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+      sizeAttenuation: true,
+    });
+    const debrisPoints = new THREE.Points(debrisGeo, debrisMat);
+    scene.add(debrisPoints);
 
     // =========================================================================
     // 8. 3D PIN LABELS (X-RAY MAP, IN-TUNNEL LANDMARKS & VILLUS CUTAWAY) + MINI-MAP
@@ -4459,34 +5080,132 @@
     // =========================================================================
     // 10. CONTROLS, CAMERA SWITCHING & NAVIGATION
     // =========================================================================
-    const CHASE_BACK_T = 0.033; // spacious third-person chase pullback (~3.6 units behind sub!)
+    const CHASE_BACK_T = 0.0165; // balanced third-person chase distance (~1.9 units behind sub; shortens on tight bends)
+    const smoothPilotUp = new THREE.Vector3(0, 1, 0);
+    const camBasisRight = new THREE.Vector3();
+    const camBasisUp = new THREE.Vector3();
+    const tmpProj = new THREE.Vector3();
 
-    function computeChaseCamera(t, offX, offY, lookYaw) {
-      const rawBackT = t - CHASE_BACK_T;
-      const fBack = sampleFrame(Math.max(0.002, rawBackT));
-      const backUpHint = Math.abs(fBack.tan.y) < 0.85 ? subUpRef : fBack.bin;
-      const backRight = new THREE.Vector3().crossVectors(fBack.tan, backUpHint).normalize();
-      const backUp = new THREE.Vector3().crossVectors(backRight, fBack.tan).normalize();
+    function getSafeInnerRadius(t, margin = 0.30) {
+      const f = sampleFrame(t);
+      // Account for deeper sculpted organic folds + live peristalsis constriction waves
+      return Math.max(0.24, f.rad * 0.86 - margin);
+    }
 
-      let cX = offX * 0.52 + Math.sin(lookYaw) * 0.45;
-      let cY = offY * 0.52 + Math.min(0.46, fBack.rad * 0.26);
-      const maxCamR = Math.max(0.20, fBack.rad - 0.36);
+    function computeStableBasis(f, refUp, outRight, outUp) {
+      // Project previous/reference up onto plane perpendicular to tangent (zero sudden flip!)
+      tmpProj.copy(refUp).addScaledVector(f.tan, -refUp.dot(f.tan));
+      if (tmpProj.lengthSq() < 1e-4) {
+        tmpProj.copy(f.bin);
+      }
+      tmpProj.normalize();
+
+      // Gently prefer world +Y horizon only in mostly horizontal tubes (continuous smoothstep)
+      const horizWeight = 1.0 - smoothstep(0.50, 0.90, Math.abs(f.tan.y));
+      if (horizWeight > 0.001) {
+        const wUpX = 0, wUpY = 1, wUpZ = 0;
+        const dotT = f.tan.y;
+        let pwx = wUpX - f.tan.x * dotT;
+        let pwy = wUpY - f.tan.y * dotT;
+        let pwz = wUpZ - f.tan.z * dotT;
+        const pwLen = Math.hypot(pwx, pwy, pwz);
+        if (pwLen > 0.05) {
+          pwx /= pwLen; pwy /= pwLen; pwz /= pwLen;
+          // Only bias if aligned with current hemisphere so it never flips 180°
+          if (tmpProj.x * pwx + tmpProj.y * pwy + tmpProj.z * pwz > 0.15) {
+            tmpProj.x = THREE.MathUtils.lerp(tmpProj.x, pwx, horizWeight * 0.25);
+            tmpProj.y = THREE.MathUtils.lerp(tmpProj.y, pwy, horizWeight * 0.25);
+            tmpProj.z = THREE.MathUtils.lerp(tmpProj.z, pwz, horizWeight * 0.25);
+            tmpProj.normalize();
+          }
+        }
+      }
+
+      outRight.crossVectors(f.tan, tmpProj).normalize();
+      if (outRight.lengthSq() < 1e-4) outRight.copy(f.nor);
+      outUp.crossVectors(outRight, f.tan).normalize();
+      return outUp;
+    }
+
+    function clampWorldPosToTube(worldPos, tHint, margin = 0.26) {
+      const iCenter = Math.round(THREE.MathUtils.clamp(tHint, 0, 1) * SEGMENTS);
+      const iMin = Math.max(0, iCenter - 18);
+      const iMax = Math.min(SEGMENTS, iCenter + 12);
+      let bestIdx = iCenter;
+      let bestDistSq = Infinity;
+      for (let i = iMin; i <= iMax; i++) {
+        const dSq = worldPos.distanceToSquared(ptSamples[i]);
+        if (dSq < bestDistSq) {
+          bestDistSq = dSq;
+          bestIdx = i;
+        }
+      }
+      const center = ptSamples[bestIdx];
+      const maxR = Math.max(0.24, radii[bestIdx] * 0.86 - margin);
+      const dist = Math.sqrt(bestDistSq);
+      if (dist > maxR && dist > 1e-5) {
+        worldPos.sub(center).multiplyScalar(maxR / dist).add(center);
+      }
+      return worldPos;
+    }
+
+    function computeChaseCamera(t, offX, offY, lookYaw, refUp) {
+      const fSub = sampleFrame(t);
+      const activeUp = refUp || smoothPilotUp;
+
+      // Measure bend ahead/behind: pull camera closer on sharp hairpin bends so line-of-sight never clips walls!
+      const fProbe = sampleFrame(Math.max(0.004, t - CHASE_BACK_T));
+      const straightness = THREE.MathUtils.clamp(fSub.tan.dot(fProbe.tan), 0, 1);
+      // Narrow lumens (oesophagus / ileum) also pull slightly closer
+      const radFactor = THREE.MathUtils.clamp((fSub.rad - 1.0) / 1.3, 0.0, 1.0);
+      let backT = THREE.MathUtils.lerp(0.0095, CHASE_BACK_T, straightness * (0.65 + 0.35 * radFactor));
+
+      // Keep camera strictly inside the tube (never project backward outside mouth opening t=0)
+      const camT = Math.max(0.003, t - backT);
+      const fBack = sampleFrame(camT);
+      computeStableBasis(fBack, activeUp, camBasisRight, camBasisUp);
+
+      const maxCamR = getSafeInnerRadius(camT, 0.28);
+      let cX = offX * 0.42 + Math.sin(lookYaw) * 0.22;
+      let cY = offY * 0.42 + Math.min(0.26, maxCamR * 0.36);
       const cLen = Math.hypot(cX, cY);
       if (cLen > maxCamR) {
         cX = (cX / cLen) * maxCamR;
         cY = (cY / cLen) * maxCamR;
       }
 
-      const pos = fBack.pos.clone()
-        .addScaledVector(backRight, cX)
-        .addScaledVector(backUp, cY);
+      let pos = fBack.pos.clone()
+        .addScaledVector(camBasisRight, cX)
+        .addScaledVector(camBasisUp, cY);
+      clampWorldPosToTube(pos, camT, 0.26);
 
-      // At the Mouth entrance, project smoothly behind t=0 so the camera never crowds the sub!
-      if (rawBackT < 0.002) {
-        const extraDist = (0.002 - rawBackT) * 105;
-        pos.addScaledVector(fBack.tan, -extraDist);
+      // Verify line-of-sight midpoint between camera and sub stays inside the tube wall
+      const subTarget = fSub.pos.clone();
+      const mid = pos.clone().lerp(subTarget, 0.5);
+      const midT = (camT + t) * 0.5;
+      const midBefore = mid.clone();
+      clampWorldPosToTube(mid, midT, 0.20);
+      if (mid.distanceToSquared(midBefore) > 0.01) {
+        // Pull camera slightly tighter along the bend centerline to clear the inner wall
+        const safeBackT = Math.max(0.003, t - backT * 0.62);
+        const fTight = sampleFrame(safeBackT);
+        pos.copy(fTight.pos).addScaledVector(camBasisUp, Math.min(0.18, fTight.rad * 0.16));
+        clampWorldPosToTube(pos, safeBackT, 0.28);
       }
-      return { pos, up: backUp };
+
+      return { pos, up: camBasisUp.clone(), camT };
+    }
+
+    function snapChaseCameraToCurrent() {
+      const fCur = sampleFrame(state.t);
+      smoothPilotUp.copy(fCur.bin);
+      computeStableBasis(fCur, smoothPilotUp, camBasisRight, camBasisUp);
+      smoothPilotUp.copy(camBasisUp);
+      const initCam = computeChaseCamera(state.t, state.offX, state.offY, 0, smoothPilotUp);
+      camera.position.copy(initCam.pos);
+      camera.up.copy(initCam.up);
+      const fAhead = sampleFrame(Math.min(0.996, state.t + 0.022));
+      camera.lookAt(fAhead.pos);
     }
 
     function setPanelOpen(open) {
@@ -4500,9 +5219,19 @@
         setCameraMode('chase');
       }
       idx = THREE.MathUtils.clamp(idx, 0, STATIONS.length - 1);
-      state.targetT = STATIONS[idx].tFocus;
+      const destT = STATIONS[idx].tFocus;
       state.playing = false;
       updatePlayIcon();
+      // Snap on long jumps so the camera never flies across abdominal curves through walls
+      if (Math.abs(destT - state.t) > 0.07 || state.camMode === 'chase') {
+        state.t = destT;
+        state.targetT = null;
+        state.velT = 0;
+        centerSubmarine();
+        if (state.camMode === 'chase') snapChaseCameraToCurrent();
+      } else {
+        state.targetT = destT;
+      }
       if (openExplore) {
         state.activeTab = 'explore';
         setActiveTabButton('explore');
@@ -4577,6 +5306,7 @@
       sphinctersGroup.visible = !isVillus;
       molMesh.visible = !isVillus;
       bubbleMesh.visible = !isVillus;
+      debrisPoints.visible = isChase;
       submarine.visible = !isVillus;
       missionBeaconsGroup.visible = isChase;
       periRings.forEach(r => { r.mesh.visible = isChase; });
@@ -4584,6 +5314,12 @@
       controls.enabled = isOverview || isVillus;
 
       if (isVillus) {
+        scene.environmentIntensity = 0.78;
+        gradePass.uniforms.uVignette.value = 0.16;
+        gradePass.uniforms.uAberration.value = 0.0;
+        gradePass.uniforms.uWarmth.value = 0.0;
+        hemiLight.intensity = 0.92;
+        submarine.userData.spotLight.intensity = 0;
         controls.minDistance = 4.5;
         controls.maxDistance = 18;
         scene.fog = new THREE.FogExp2(0x071220, 0.012);
@@ -4603,6 +5339,12 @@
           if (state.activeTab === 'explore') renderPanel();
         }
       } else if (isOverview) {
+        scene.environmentIntensity = 0.76;
+        gradePass.uniforms.uVignette.value = 0.18;
+        gradePass.uniforms.uAberration.value = 0.0;
+        gradePass.uniforms.uWarmth.value = 0.0;
+        hemiLight.intensity = 0.90;
+        submarine.userData.spotLight.intensity = 0;
         controls.minDistance = 12;
         controls.maxDistance = 76;
         scene.fog = new THREE.FogExp2(0x091322, 0.0065);
@@ -4617,18 +5359,19 @@
         camera.fov = 64;
         camera.updateProjectionMatrix();
       } else {
+        scene.environmentIntensity = 0.36;
+        gradePass.uniforms.uVignette.value = 0.46;
+        gradePass.uniforms.uAberration.value = 0.0014;
+        gradePass.uniforms.uWarmth.value = 0.025;
+        submarine.userData.spotLight.intensity = 38;
         scene.fog = new THREE.FogExp2(STATIONS[state.stationIdx].fogColor, STATIONS[state.stationIdx].fogDensity);
-        submarine.scale.setScalar(0.52);
-        submarine.userData.coneMat.opacity = 0.075;
-        camera.fov = 72;
+        submarine.scale.setScalar(0.46);
+        submarine.userData.coneMat.opacity = 0.055;
+        camera.fov = 62;
         camera.updateProjectionMatrix();
         state.lookYaw = 0;
         state.lookPitch = 0;
-        const initCam = computeChaseCamera(state.t, state.offX, state.offY, 0);
-        camera.position.copy(initCam.pos);
-        camera.up.copy(initCam.up);
-        const fCur = sampleFrame(state.t);
-        camera.lookAt(fCur.pos.clone().addScaledVector(fCur.tan, 1.8));
+        snapChaseCameraToCurrent();
       }
       updatePilotPadVisibility();
       updatePilotMeta();
@@ -4684,9 +5427,18 @@
         setCameraMode('villus');
       } else {
         if (state.camMode === 'villus') setCameraMode('chase');
-        state.targetT = Math.max(0.015, nextM.t - 0.012);
+        const destM = Math.max(0.020, nextM.t - 0.012);
         state.playing = false;
         updatePlayIcon();
+        if (Math.abs(destM - state.t) > 0.07) {
+          state.t = destM;
+          state.targetT = null;
+          state.velT = 0;
+          centerSubmarine();
+          snapChaseCameraToCurrent();
+        } else {
+          state.targetT = destM;
+        }
         state.stationIdx = nextM.stationIdx;
         updateTelemetryUI();
         showStationBanner(nextM.stationIdx);
@@ -4712,9 +5464,18 @@
           const stIdx = STATIONS.findIndex(s => s.id === QUIZ_QUESTIONS[state.quizIdx].stationId);
           if (stIdx >= 0) {
             if (state.camMode === 'villus') setCameraMode('chase');
-            state.targetT = STATIONS[stIdx].tFocus;
+            const destQ = STATIONS[stIdx].tFocus;
             state.playing = false;
             updatePlayIcon();
+            if (Math.abs(destQ - state.t) > 0.07) {
+              state.t = destQ;
+              state.targetT = null;
+              state.velT = 0;
+              centerSubmarine();
+              snapChaseCameraToCurrent();
+            } else {
+              state.targetT = destQ;
+            }
           }
         }
         renderPanel();
@@ -4831,10 +5592,16 @@
 
     elSlider.addEventListener('input', e => {
       if (state.camMode === 'villus') setCameraMode('chase');
-      state.t = Number(e.target.value) / 1000;
+      const nextT = THREE.MathUtils.clamp(Number(e.target.value) / 1000, 0.020, 0.990);
+      const jumped = Math.abs(nextT - state.t) > 0.05;
+      state.t = nextT;
       state.targetT = null;
       state.playing = false;
       state.velT = 0;
+      if (jumped && state.camMode === 'chase') {
+        centerSubmarine();
+        snapChaseCameraToCurrent();
+      }
       updatePlayIcon();
     });
 
@@ -5039,7 +5806,7 @@
 
         controls.update();
         updateOverviewPins();
-        renderer.render(scene, camera);
+        composer.render();
         return;
       }
 
@@ -5076,19 +5843,19 @@
         const autoSpeed = 0.0175 * state.speed * mouthEase;
         state.velT = THREE.MathUtils.damp(state.velT, autoSpeed, 4.0, dt);
         state.t += state.velT * dt;
-        if (state.t > 0.992) state.t = 0.008;
+        if (state.t > 0.990) state.t = 0.022;
         state.offX = THREE.MathUtils.damp(state.offX, 0, 3.0, dt);
         state.offY = THREE.MathUtils.damp(state.offY, 0, 3.0, dt);
       } else {
-        // Free-pilot longitudinal thrust with water drag
+        // Free-pilot longitudinal thrust with water drag (min t keeps chase cam inside mouth opening)
         const targetVelT = inputFwd * 0.078 * state.speed * boostMul;
         state.velT = THREE.MathUtils.damp(state.velT, targetVelT, inputFwd !== 0 ? 5.5 : 3.2, dt);
-        state.t = THREE.MathUtils.clamp(state.t + state.velT * dt, 0.005, 0.992);
+        state.t = THREE.MathUtils.clamp(state.t + state.velT * dt, 0.020, 0.990);
 
         // Physical Gut Feel: Peristalsis wave gently nudges the submarine down the oesophagus!
         if (state.t > 0.115 && state.t < 0.225 && Math.abs(inputFwd) < 0.05) {
           const wavePulse = 0.4 + 0.6 * Math.max(0, Math.sin(elapsed * 3.5 * state.peristalsisSpeed));
-          state.t = THREE.MathUtils.clamp(state.t + dt * 0.0075 * state.peristalsisSpeed * wavePulse, 0.005, 0.992);
+          state.t = THREE.MathUtils.clamp(state.t + dt * 0.0075 * state.peristalsisSpeed * wavePulse, 0.020, 0.990);
         }
       }
 
@@ -5114,68 +5881,81 @@
 
       const curSt = STATIONS[state.stationIdx];
 
-      // 2. Smooth environment lighting, fog & Stomach Mucus Shield irritation pulse
+      // 2. Smooth dramatic endoscopic lighting, fog & Stomach Mucus Shield irritation pulse
+      mucosaUniforms.uTime.value = elapsed;
+      mucosaUniforms.uPeriSpeed.value = state.peristalsisSpeed;
       if (state.camMode === 'chase') {
-        targetFogColor.setHex(curSt.fogColor);
-        targetBgColor.setHex(curSt.fogColor).multiplyScalar(0.55);
+        targetFogColor.setHex(curSt.fogColor).multiplyScalar(0.68);
+        targetBgColor.setHex(curSt.fogColor).multiplyScalar(0.32);
         scene.fog.color.lerp(targetFogColor, dt * 2.5);
-        scene.fog.density = THREE.MathUtils.lerp(scene.fog.density, curSt.fogDensity, dt * 2.0);
+        scene.fog.density = THREE.MathUtils.lerp(scene.fog.density, curSt.fogDensity * 1.18, dt * 2.0);
         scene.background.lerp(targetBgColor, dt * 2.5);
         targetLightColor.setHex(curSt.lightColor);
         submarine.userData.headLight.color.lerp(targetLightColor, dt * 2.5);
-        hemiLight.intensity = THREE.MathUtils.lerp(hemiLight.intensity, curSt.ambientInt, dt * 2.0);
+        submarine.userData.spotLight.color.lerp(targetLightColor, dt * 2.5);
+        // Keep ambient low inside tunnel so deep folds fall into moody shadow like real endoscopy!
+        hemiLight.intensity = THREE.MathUtils.lerp(hemiLight.intensity, curSt.ambientInt * 0.28, dt * 2.0);
 
-        // Stomach Mucus Shield damaged warning visual (crimson wall irritation when HCl attacks lining)
+        // Stomach Mucus Shield damaged warning visual (shader inflammation glow when HCl attacks lining)
         if (curSt.id === 'stomach' && !state.mucusIntact && state.acidLevel > 35) {
-          const pulse = 0.28 + 0.16 * Math.sin(elapsed * 6.0);
-          innerTractMat.emissive.setRGB(pulse, 0.02, 0.03);
+          const pulse = 0.55 + 0.35 * Math.sin(elapsed * 6.0);
+          mucosaUniforms.uInflame.value = THREE.MathUtils.lerp(mucosaUniforms.uInflame.value, pulse, Math.min(1, dt * 6));
         } else {
-          innerTractMat.emissive.lerp(zeroColor, Math.min(1, dt * 4));
+          mucosaUniforms.uInflame.value = THREE.MathUtils.lerp(mucosaUniforms.uInflame.value, 0.0, Math.min(1, dt * 4));
         }
+        innerTractMat.emissive.lerp(zeroColor, Math.min(1, dt * 4));
 
-        // Spacious third-person FOV (subtle punch when boosting forward)
-        const targetFov = (state.boost && Math.abs(state.velT) > 0.04) ? 78 : 72;
+        // Natural non-fisheye third-person FOV (subtle punch when boosting forward)
+        const targetFov = (state.boost && Math.abs(state.velT) > 0.04) ? 67 : 62;
         if (Math.abs(camera.fov - targetFov) > 0.05) {
           camera.fov = THREE.MathUtils.damp(camera.fov, targetFov, 5.0, dt);
           camera.updateProjectionMatrix();
         }
       }
 
-      // 3. Build screen-aligned basis (Left/Right/Up/Down always match student's view!)
+      // 3. Build continuous flip-free screen-aligned basis (never snaps 90° in vertical organs!)
       const fSub = sampleFrame(state.t);
-      pilotUpHint.copy(Math.abs(fSub.tan.y) < 0.85 ? subUpRef : fSub.bin);
-      screenRight.crossVectors(fSub.tan, pilotUpHint).normalize();
-      if (screenRight.lengthSq() < 0.001) screenRight.copy(fSub.nor);
-      screenUp.crossVectors(screenRight, fSub.tan).normalize();
+      computeStableBasis(fSub, smoothPilotUp, screenRight, screenUp);
+      smoothPilotUp.copy(screenUp);
+      pilotUpHint.copy(screenUp);
 
-      // Soft radial wall-slide collision so submarine never exits the digestive tract
-      const maxRadial = Math.max(0.28, fSub.rad - 0.42);
+      // True radial wall-slide collision: remove outward velocity component so sub slides smoothly
+      const maxRadial = getSafeInnerRadius(state.t, 0.34);
       const curOffLen = Math.hypot(state.offX, state.offY);
-      if (curOffLen > maxRadial) {
-        const s = maxRadial / curOffLen;
-        state.offX *= s;
-        state.offY *= s;
-        state.velX *= 0.82;
-        state.velY *= 0.82;
+      if (curOffLen > maxRadial && curOffLen > 1e-5) {
+        const nx = state.offX / curOffLen;
+        const ny = state.offY / curOffLen;
+        state.offX = nx * maxRadial;
+        state.offY = ny * maxRadial;
+        const outVel = state.velX * nx + state.velY * ny;
+        if (outVel > 0) {
+          state.velX -= nx * outVel;
+          state.velY -= ny * outVel;
+        }
       }
 
-      // Gentle ambient buoyancy bobbing
-      const bobAmp = (Math.abs(inputStrafe) > 0.05 || Math.abs(inputVert) > 0.05) ? 0.015 : 0.055;
-      const bobX = Math.sin(elapsed * 1.4) * bobAmp;
-      const bobY = Math.cos(elapsed * 1.9) * bobAmp;
+      // Gentle ambient buoyancy bobbing clamped safely inside lumen
+      const bobAmp = (Math.abs(inputStrafe) > 0.05 || Math.abs(inputVert) > 0.05) ? 0.015 : 0.045;
+      let finalX = state.offX + Math.sin(elapsed * 1.4) * bobAmp;
+      let finalY = state.offY + Math.cos(elapsed * 1.9) * bobAmp;
+      const finalLen = Math.hypot(finalX, finalY);
+      if (finalLen > maxRadial && finalLen > 1e-5) {
+        finalX = (finalX / finalLen) * maxRadial;
+        finalY = (finalY / finalLen) * maxRadial;
+      }
       submarine.position.copy(fSub.pos)
-        .addScaledVector(screenRight, state.offX + bobX)
-        .addScaledVector(screenUp, state.offY + bobY);
+        .addScaledVector(screenRight, finalX)
+        .addScaledVector(screenUp, finalY);
 
       // Orient submarine forward with responsive banking roll & climb/dive pitch!
-      const fAhead = sampleFrame(Math.min(1, state.t + 0.025));
+      const fAhead = sampleFrame(Math.min(0.996, state.t + 0.022));
       const aimTarget = fAhead.pos.clone()
-        .addScaledVector(screenRight, state.offX * 0.65 + state.velX * 0.28)
-        .addScaledVector(screenUp, state.offY * 0.65 + state.velY * 0.28);
-      camOffsetMat.lookAt(aimTarget, submarine.position, pilotUpHint);
+        .addScaledVector(screenRight, finalX * 0.45 + state.velX * 0.16)
+        .addScaledVector(screenUp, finalY * 0.45 + state.velY * 0.16);
+      camOffsetMat.lookAt(aimTarget, submarine.position, screenUp);
       subLookQuat.setFromRotationMatrix(camOffsetMat);
-      state.bankRoll = THREE.MathUtils.damp(state.bankRoll, -state.velX * 0.16, 6.0, dt);
-      state.divePitch = THREE.MathUtils.damp(state.divePitch, -state.velY * 0.14, 6.0, dt);
+      state.bankRoll = THREE.MathUtils.damp(state.bankRoll, -state.velX * 0.14, 6.0, dt);
+      state.divePitch = THREE.MathUtils.damp(state.divePitch, -state.velY * 0.12, 6.0, dt);
       subBankQuat.setFromAxisAngle(worldForwardAxis, state.bankRoll);
       subPitchQuat.setFromAxisAngle(worldRightAxis, state.divePitch);
       subLookQuat.multiply(subBankQuat).multiply(subPitchQuat);
@@ -5206,16 +5986,17 @@
         state.lookPitch *= 1 - dt * 1.4;
       }
 
-      // 4. Camera placement (Spacious Zoomed-Out Third-Person Sub Cam or X-Ray Overview)
+      // 4. Camera placement (Curvature-aware wall-safe Third-Person Sub Cam or X-Ray Overview)
       submarine.visible = true;
       if (state.camMode === 'chase') {
-        const chase = computeChaseCamera(state.t, state.offX, state.offY, state.lookYaw);
-        camera.position.lerp(chase.pos, Math.min(1, dt * 12));
-        camera.up.lerp(screenUp, dt * 4.0).normalize();
-        const focus = submarine.position.clone()
-          .addScaledVector(fSub.tan, 1.8)
-          .addScaledVector(screenRight, -state.lookYaw * 0.95)
-          .addScaledVector(screenUp, state.lookPitch * 0.75);
+        const chase = computeChaseCamera(state.t, finalX, finalY, state.lookYaw, screenUp);
+        camera.position.lerp(chase.pos, Math.min(1, dt * 10));
+        // Always clamp post-lerp camera position back inside the tube so curves never clip walls
+        clampWorldPosToTube(camera.position, chase.camT, 0.24);
+        camera.up.lerp(screenUp, Math.min(1, dt * 7.5)).normalize();
+        const focus = fAhead.pos.clone().lerp(submarine.position, 0.30)
+          .addScaledVector(screenRight, -state.lookYaw * 0.85)
+          .addScaledVector(screenUp, state.lookPitch * 0.65);
         camera.lookAt(focus);
         updateOverviewPins();
       } else {
@@ -5390,17 +6171,30 @@
       molMesh.instanceMatrix.needsUpdate = true;
       if (molMesh.instanceColor) molMesh.instanceColor.needsUpdate = true;
 
-      renderer.render(scene, camera);
+      // Update fake-SSS lamp position right at the submarine's nose headlamp
+      submarine.userData.headLight.getWorldPosition(mucosaUniforms.uLampPos.value);
+
+      // Gentle ambient swirl on microscopic mucus bokeh debris (subtle parallax near lens)
+      if (debrisPoints.visible) {
+        debrisMat.opacity = 0.28 + 0.08 * Math.sin(elapsed * 0.9);
+      }
+
+      composer.render();
     }
 
     renderer.setAnimationLoop(animate);
 
     // Handle Resize
     window.addEventListener('resize', () => {
-      camera.aspect = window.innerWidth / window.innerHeight;
+      const w = window.innerWidth;
+      const h = window.innerHeight;
+      const pr = Math.min(window.devicePixelRatio, 2);
+      camera.aspect = w / h;
       camera.updateProjectionMatrix();
-      renderer.setSize(window.innerWidth, window.innerHeight);
-      renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+      renderer.setPixelRatio(pr);
+      renderer.setSize(w, h);
+      composer.setPixelRatio(pr);
+      composer.setSize(w, h);
       updateOverviewPins();
     });
 
