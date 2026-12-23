@@ -72,50 +72,6 @@
       touch-action: none;
     }
 
-    /* Subtle Submarine Cockpit Reticle Overlay (only in Inside POV) */
-    #cockpit-overlay {
-      position: fixed;
-      inset: 0;
-      z-index: 2;
-      pointer-events: none;
-      opacity: 1;
-      transition: opacity 0.45s ease;
-      background:
-        radial-gradient(ellipse 78% 72% at 50% 50%, transparent 56%, rgba(3, 10, 20, 0.56) 100%);
-    }
-    #cockpit-overlay.hidden {
-      opacity: 0;
-    }
-    .cockpit-corner {
-      position: absolute;
-      width: 48px;
-      height: 48px;
-      border: 2px solid rgba(56, 189, 248, 0.28);
-      pointer-events: none;
-    }
-    .cockpit-corner.tl { top: calc(74px + var(--safe-top)); left: calc(16px + var(--safe-left)); border-right: 0; border-bottom: 0; border-radius: 10px 0 0 0; }
-    .cockpit-corner.bl { bottom: calc(96px + var(--safe-bottom)); left: calc(16px + var(--safe-left)); border-right: 0; border-top: 0; border-radius: 0 0 0 10px; }
-    .cockpit-reticle {
-      position: absolute;
-      left: 50%;
-      top: 50%;
-      transform: translate(-50%, -50%);
-      width: 84px;
-      height: 84px;
-      border-radius: 50%;
-      border: 1px dashed rgba(94, 234, 212, 0.25);
-      display: flex;
-      align-items: center;
-      justify-content: center;
-    }
-    .cockpit-reticle::before, .cockpit-reticle::after {
-      content: '';
-      position: absolute;
-      background: rgba(94, 234, 212, 0.35);
-    }
-    .cockpit-reticle::before { width: 14px; height: 1.5px; }
-    .cockpit-reticle::after { width: 1.5px; height: 14px; }
-
     /* Shared Glass Surface */
     .glass {
       background: var(--glass);
@@ -1182,13 +1138,6 @@
   <div id="canvas-wrap"></div>
   <div id="labels-layer"></div>
 
-  <!-- Submarine Cockpit Subtle Reticle -->
-  <div id="cockpit-overlay">
-    <div class="cockpit-corner tl"></div>
-    <div class="cockpit-corner bl"></div>
-    <div class="cockpit-reticle"></div>
-  </div>
-
   <!-- Top HUD Bar -->
   <header id="top-bar">
     <div class="brand-chip glass">
@@ -1207,11 +1156,7 @@
     </div>
 
     <div class="top-center glass" role="tablist" aria-label="Camera View">
-      <button class="seg-btn active" data-cam="inside" id="cam-inside">
-        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="3"/></svg>
-        <span data-i18n="camInside">Inside</span>
-      </button>
-      <button class="seg-btn" data-cam="chase" id="cam-chase">
+      <button class="seg-btn active" data-cam="chase" id="cam-chase">
         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M4 12c2-4 6-6 10-6 4 0 6 3 6 6s-2 6-6 6c-4 0-8-2-10-6Z"/><circle cx="14" cy="12" r="2"/></svg>
         <span data-i18n="camChase">Sub Cam</span>
       </button>
@@ -1351,7 +1296,6 @@
       en: {
         title: 'Digestive Tract Submarine',
         subtitle: 'HKDSE Biology · 3D Explorer',
-        camInside: 'Inside',
         camChase: 'Sub Cam',
         camOverview: 'X-Ray Map',
         infoToggle: 'Info',
@@ -1408,7 +1352,6 @@
       zh: {
         title: '消化道潛艇探險',
         subtitle: 'HKDSE 生物科 · 3D 互動模擬',
-        camInside: '艇內視角',
         camChase: '跟隨潛艇',
         camOverview: '透視總覽',
         infoToggle: '資料',
@@ -1919,7 +1862,7 @@
     // =========================================================================
     const state = {
       lang: 'en',
-      camMode: 'inside',   // 'inside' | 'chase' | 'overview'
+      camMode: 'chase',    // 'chase' (third-person) | 'overview'
       activeTab: 'explore', // 'explore' | 'experiment' | 'quiz'
       t: 0.008,            // spline progress [0, 1]
       targetT: null,
@@ -2394,16 +2337,14 @@
 
     const tractGeo = buildTractGeometry();
 
-    // Inner mucosal wall (visible when inside / chase cam)
-    const innerTractMat = new THREE.MeshPhysicalMaterial({
+    // Inner mucosal wall (MeshStandardMaterial keeps glossy organic depth with lower GPU load)
+    const innerTractMat = new THREE.MeshStandardMaterial({
       vertexColors: true,
       map: mucosaTex.colorTex,
       bumpMap: mucosaTex.bumpTex,
       bumpScale: 0.14,
-      roughness: 0.34,
-      metalness: 0.04,
-      clearcoat: 0.65,
-      clearcoatRoughness: 0.25,
+      roughness: 0.32,
+      metalness: 0.05,
       side: THREE.BackSide,
     });
     const innerTractMesh = new THREE.Mesh(tractGeo, innerTractMat);
@@ -2716,12 +2657,12 @@
     const villusGeo = new THREE.CapsuleGeometry(0.12, 0.42, 4, 7);
     // Shift capsule base to y=0 so it protrudes inward cleanly
     villusGeo.translate(0, 0.28, 0);
-    const villusMat = new THREE.MeshPhysicalMaterial({
+    const villusMat = new THREE.MeshStandardMaterial({
       color: 0xf29aa4,
       emissive: 0x45121e,
       emissiveIntensity: 0.18,
-      roughness: 0.48,
-      clearcoat: 0.4,
+      roughness: 0.42,
+      metalness: 0.04,
     });
     const villiMesh = new THREE.InstancedMesh(villusGeo, villusMat, VILLI_COUNT);
     const dummy = new THREE.Object3D();
@@ -3099,7 +3040,6 @@
     const elSlider = document.getElementById('journey-slider');
     const elDepthPct = document.getElementById('depth-pct');
     const elBanner = document.getElementById('station-banner');
-    const elCockpit = document.getElementById('cockpit-overlay');
     let bannerTimer = null;
 
     function buildStationPills() {
@@ -3536,9 +3476,10 @@
     }
 
     function setCameraMode(mode) {
-      state.camMode = mode;
-      document.querySelectorAll('[data-cam]').forEach(b => b.classList.toggle('active', b.dataset.cam === mode));
-      const isOverview = mode === 'overview';
+      const normalized = mode === 'overview' ? 'overview' : 'chase';
+      state.camMode = normalized;
+      document.querySelectorAll('[data-cam]').forEach(b => b.classList.toggle('active', b.dataset.cam === normalized));
+      const isOverview = normalized === 'overview';
       outerTractMesh.visible = isOverview;
       innerTractMesh.visible = !isOverview;
       accessoryGroup.visible = isOverview;
@@ -3546,8 +3487,7 @@
       villiMesh.visible = !isOverview;
       bileJetGroup.visible = !isOverview;
       acidOrbGroup.visible = !isOverview;
-      bubbleMesh.visible = mode !== 'inside';
-      elCockpit.classList.toggle('hidden', mode !== 'inside');
+      bubbleMesh.visible = true;
       controls.enabled = isOverview;
 
       if (isOverview) {
@@ -3564,14 +3504,18 @@
         camera.updateProjectionMatrix();
       } else {
         scene.fog = new THREE.FogExp2(STATIONS[state.stationIdx].fogColor, STATIONS[state.stationIdx].fogDensity);
-        submarine.scale.setScalar(mode === 'chase' ? 0.78 : 1.0);
+        submarine.scale.setScalar(0.78);
         submarine.userData.coneMat.opacity = 0.08;
         state.lookYaw = 0;
         state.lookPitch = 0;
-        if (mode === 'chase') {
-          const fBack = sampleFrame(Math.max(0.002, state.t - 0.015));
-          camera.position.copy(fBack.pos).addScaledVector(fBack.bin, Math.min(0.22, fBack.rad * 0.2));
-        }
+        const fBack = sampleFrame(Math.max(0.002, state.t - 0.0155));
+        const backUpHint = Math.abs(fBack.tan.y) < 0.85 ? subUpRef : fBack.bin;
+        const backRight = new THREE.Vector3().crossVectors(fBack.tan, backUpHint).normalize();
+        const backUp = new THREE.Vector3().crossVectors(backRight, fBack.tan).normalize();
+        camera.position.copy(fBack.pos).addScaledVector(backUp, Math.min(0.50, fBack.rad * 0.32));
+        camera.up.copy(backUp);
+        const fCur = sampleFrame(state.t);
+        camera.lookAt(fCur.pos.clone().addScaledVector(fCur.tan, 0.95));
       }
       updatePilotPadVisibility();
       updatePilotMeta();
@@ -3820,8 +3764,7 @@
       } else if (k === 'r') {
         centerSubmarine();
       } else if (k === 'c') {
-        const order = ['inside', 'chase', 'overview'];
-        setCameraMode(order[(order.indexOf(state.camMode) + 1) % 3]);
+        setCameraMode(state.camMode === 'overview' ? 'chase' : 'overview');
       } else if (k === 'l') {
         document.getElementById('btn-panel').click();
       } else if (e.key >= '1' && e.key <= '7') {
@@ -4020,29 +3963,16 @@
         state.lookPitch *= 1 - dt * 1.4;
       }
 
-      // 4. Camera placement (clamped strictly inside curved lumen walls)
-      if (state.camMode === 'inside') {
-        submarine.visible = false;
-        const eyePos = submarine.position.clone().addScaledVector(fSub.tan, 0.34);
-        // Aim forward + slight steering anticipation + student's look drag
-        const dir = fSub.tan.clone();
-        dir.addScaledVector(screenRight, state.velX * 0.06);
-        dir.addScaledVector(screenUp, state.velY * 0.06);
-        dir.normalize();
-        dir.applyAxisAngle(screenUp, state.lookYaw * 0.85);
-        dir.applyAxisAngle(screenRight, state.lookPitch * 0.78);
-        camera.position.copy(eyePos);
-        camera.up.lerp(screenUp, dt * 4.5).normalize();
-        camera.lookAt(eyePos.clone().addScaledVector(dir, 5.0));
-      } else if (state.camMode === 'chase') {
-        submarine.visible = true;
-        const fBack = sampleFrame(Math.max(0.002, state.t - 0.0145));
+      // 4. Camera placement (Third-Person Sub Cam or X-Ray Overview)
+      submarine.visible = true;
+      if (state.camMode !== 'overview') {
+        const fBack = sampleFrame(Math.max(0.002, state.t - 0.0155));
         const backUpHint = Math.abs(fBack.tan.y) < 0.85 ? subUpRef : fBack.bin;
         const backRight = new THREE.Vector3().crossVectors(fBack.tan, backUpHint).normalize();
         const backUp = new THREE.Vector3().crossVectors(backRight, fBack.tan).normalize();
         // Follow submarine laterally/vertically while guaranteeing camera stays inside wall
         let cX = state.offX * 0.6 + Math.sin(state.lookYaw) * 0.35;
-        let cY = state.offY * 0.6 + Math.min(0.48, fBack.rad * 0.30);
+        let cY = state.offY * 0.6 + Math.min(0.50, fBack.rad * 0.32);
         const maxCamR = Math.max(0.18, fBack.rad - 0.34);
         const cLen = Math.hypot(cX, cY);
         if (cLen > maxCamR) {
@@ -4060,7 +3990,6 @@
           .addScaledVector(screenUp, state.lookPitch * 0.6);
         camera.lookAt(focus);
       } else {
-        submarine.visible = true;
         camera.up.set(0, 1, 0);
         controls.update();
         updateOverviewPins();
@@ -4175,10 +4104,7 @@
           .addScaledVector(fP.nor, Math.cos(swirl) * radDist)
           .addScaledVector(fP.bin, Math.sin(swirl) * radDist);
         tempMat.rotation.set(elapsed + p.phase, elapsed * 0.7, 0);
-        let sc = updateParticleAppearance(p, i, elapsed);
-        if (state.camMode === 'inside' && tempMat.position.distanceToSquared(camera.position) < 0.85) {
-          sc = 0.001;
-        }
+        const sc = updateParticleAppearance(p, i, elapsed);
         tempMat.scale.setScalar(sc);
         tempMat.updateMatrix();
         molMesh.setMatrixAt(i, tempMat.matrix);
@@ -4200,7 +4126,8 @@
       updateOverviewPins();
     });
 
-    // Initial render of UI
+    // Initial render of UI & start directly in Third-Person Sub Cam
+    setCameraMode('chase');
     updatePlayIcon();
     updatePilotPadVisibility();
     updatePilotMeta();
@@ -4210,7 +4137,7 @@
     // Expose clean QA / classroom inspection helper
     window.__BIO_SUB__ = {
       setStation: (idx) => jumpToStation(idx, true),
-      setCam: (m) => setCameraMode(m),
+      setCam: (m) => setCameraMode(m === 'overview' ? 'overview' : 'chase'),
       setLang: (l) => { state.lang = l; renderStaticText(); updatePilotMeta(); },
       setTab: (tab) => { document.querySelector(`[data-tab="${tab}"]`).click(); },
       setMeal: (m) => { state.meal = m; renderPanel(); },
