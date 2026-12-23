@@ -6,7 +6,7 @@ Interactive, realistic, visually appealing 3D simulations and mini-games for tea
 
 | Simulation | Curriculum Topic | Features |
 | --- | --- | --- |
-| [**Digestive Tract 3D Submarine Explorer**](digestive_tract_submarine.html) | Nutrition in Humans (Compulsory Part) | Pilot a 3D micro-submarine across all 7 stations (`Mouth` → `Rectum`) with `Inside`, `Sub Cam`, and `X-Ray Map` views; live pH meter, juices & enzyme equations; interactive `Lab` (meal presets, bile duct block, HCl & peristalsis sliders); 7-question HKDSE `Quiz`; bilingual `EN / 繁體中文` UI; optional Web Audio SFX. |
+| [**Digestive Tract 3D Submarine Explorer**](digestive_tract_submarine.html) | Nutrition in Humans (Compulsory Part) | Pilot a 3D micro-submarine freely across all 7 stations (`Mouth` → `Rectum`) using `WASD`/Arrows, `Q`/`E` dive/rise, `Shift` boost, or the iPad touch joystick + `▲`/`⌖`/`▼` thrusters, with `Inside`, `Sub Cam`, and `X-Ray Map` views; live pH meter, juices & enzyme equations; interactive `Lab` (meal presets, bile duct block, HCl & peristalsis sliders); 7-question HKDSE `Quiz`; bilingual `EN / 繁體中文` UI; optional Web Audio SFX. |
 
 ## Project-Scoped AI Agent Skills
 

@@ -984,6 +984,141 @@
       border-radius: 50%;
     }
 
+    /* FREE-PILOT TOUCH JOYSTICK & THRUSTERS */
+    #pilot-pad {
+      position: fixed;
+      left: calc(14px + var(--safe-left));
+      bottom: calc(92px + var(--safe-bottom));
+      z-index: 19;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 10px;
+      border-radius: 22px;
+      transition: opacity 0.25s ease, transform 0.25s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    #pilot-pad.hidden {
+      opacity: 0;
+      pointer-events: none;
+      transform: translateY(18px) scale(0.95);
+    }
+    .joy-base {
+      position: relative;
+      width: 96px;
+      height: 96px;
+      border-radius: 50%;
+      background:
+        radial-gradient(circle at 50% 50%, rgba(56, 189, 248, 0.14) 0%, rgba(6, 18, 34, 0.72) 72%);
+      border: 1.5px solid rgba(94, 234, 212, 0.38);
+      box-shadow: inset 0 0 18px rgba(0, 0, 0, 0.55), 0 0 16px rgba(45, 212, 191, 0.12);
+      touch-action: none;
+      cursor: grab;
+      flex-shrink: 0;
+    }
+    .joy-base:active { cursor: grabbing; border-color: var(--accent-teal); }
+    .joy-cross {
+      position: absolute;
+      inset: 14px;
+      border-radius: 50%;
+      border: 1px dashed rgba(148, 209, 255, 0.2);
+      pointer-events: none;
+    }
+    .joy-arrow {
+      position: absolute;
+      font-size: 9px;
+      color: rgba(148, 209, 255, 0.52);
+      pointer-events: none;
+      font-weight: 800;
+      line-height: 1;
+    }
+    .joy-arrow.u { top: 5px; left: 50%; transform: translateX(-50%); }
+    .joy-arrow.d { bottom: 5px; left: 50%; transform: translateX(-50%); }
+    .joy-arrow.l { left: 6px; top: 50%; transform: translateY(-50%); }
+    .joy-arrow.r { right: 6px; top: 50%; transform: translateY(-50%); }
+    .joy-thumb {
+      position: absolute;
+      left: 50%;
+      top: 50%;
+      width: 40px;
+      height: 40px;
+      margin: -20px 0 0 -20px;
+      border-radius: 50%;
+      background: radial-gradient(circle at 35% 30%, #7dd3fc 0%, #0ea5e9 55%, #0369a1 100%);
+      border: 2px solid rgba(255, 255, 255, 0.78);
+      box-shadow: 0 4px 14px rgba(14, 165, 233, 0.55), inset 0 2px 4px rgba(255, 255, 255, 0.45);
+      pointer-events: none;
+      transition: box-shadow 0.15s ease;
+      display: grid;
+      place-items: center;
+    }
+    .joy-thumb::after {
+      content: '';
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      background: rgba(255, 255, 255, 0.85);
+    }
+    .joy-base.active .joy-thumb {
+      background: radial-gradient(circle at 35% 30%, #99f6e4 0%, #14b8a6 58%, #0f766e 100%);
+      box-shadow: 0 0 20px rgba(45, 212, 191, 0.85), inset 0 2px 4px rgba(255, 255, 255, 0.5);
+    }
+    .vert-stack {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .pilot-btn {
+      appearance: none;
+      width: 42px;
+      height: 30px;
+      border-radius: 10px;
+      border: 1px solid rgba(148, 209, 255, 0.25);
+      background: rgba(255, 255, 255, 0.07);
+      color: var(--text);
+      font-family: inherit;
+      font-size: 12px;
+      font-weight: 800;
+      cursor: pointer;
+      display: grid;
+      place-items: center;
+      touch-action: none;
+      transition: all 0.14s ease;
+    }
+    .pilot-btn:hover { background: rgba(56, 189, 248, 0.2); border-color: var(--accent); }
+    .pilot-btn.active {
+      background: linear-gradient(135deg, #38bdf8, #2dd4bf);
+      color: #05131f;
+      border-color: transparent;
+      box-shadow: 0 0 12px rgba(45, 212, 191, 0.45);
+    }
+    .pilot-meta {
+      position: absolute;
+      top: -22px;
+      left: 6px;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 9.5px;
+      font-weight: 700;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      color: rgba(154, 214, 255, 0.88);
+      background: rgba(6, 14, 28, 0.72);
+      border: 1px solid rgba(94, 234, 212, 0.25);
+      padding: 2px 8px;
+      border-radius: 999px;
+      white-space: nowrap;
+      pointer-events: none;
+    }
+    .pilot-meta.boost {
+      color: #fde68a;
+      border-color: rgba(251, 191, 36, 0.65);
+      box-shadow: 0 0 10px rgba(251, 191, 36, 0.35);
+    }
+    .dock-btn.pilot-toggle.active {
+      border-color: var(--accent-teal);
+      color: var(--accent-teal);
+      background: rgba(45, 212, 191, 0.16);
+    }
+
     /* Hint strip */
     #hint-chip {
       position: fixed;
@@ -1017,6 +1152,15 @@
       .seg-btn { flex: 1; justify-content: center; height: 36px; font-size: 11.5px; }
       #telemetry-strip { top: calc(108px + var(--safe-top)); width: 158px; }
       .legend-card { display: none; }
+      #pilot-pad {
+        left: calc(10px + var(--safe-left));
+        bottom: calc(122px + var(--safe-bottom));
+        padding: 7px;
+        gap: 7px;
+      }
+      .joy-base { width: 82px; height: 82px; }
+      .joy-thumb { width: 34px; height: 34px; margin: -17px 0 0 -17px; }
+      .pilot-btn { width: 38px; height: 26px; font-size: 11px; }
       #side-panel {
         top: auto;
         left: calc(10px + var(--safe-left));
@@ -1141,7 +1285,25 @@
     <div class="panel-body" id="panel-body"></div>
   </aside>
 
-  <div id="hint-chip" data-i18n="hintChip">Drag to look around · Space to pause · Keys 1–7 jump organs</div>
+  <!-- Free-Pilot Touch Joystick & Vertical Thrusters -->
+  <div id="pilot-pad" class="glass" aria-label="Submarine Pilot Controls">
+    <span class="pilot-meta" id="pilot-meta">Auto-Cruise</span>
+    <div class="joy-base" id="joy-base" role="application" aria-label="Move submarine">
+      <div class="joy-cross"></div>
+      <span class="joy-arrow u">▲</span>
+      <span class="joy-arrow d">▼</span>
+      <span class="joy-arrow l">◀</span>
+      <span class="joy-arrow r">▶</span>
+      <div class="joy-thumb" id="joy-thumb"></div>
+    </div>
+    <div class="vert-stack">
+      <button class="pilot-btn" id="btn-rise" title="Rise (E)" aria-label="Rise">▲</button>
+      <button class="pilot-btn" id="btn-center" title="Center in Lumen (R)" aria-label="Center">⌖</button>
+      <button class="pilot-btn" id="btn-dive" title="Dive (Q)" aria-label="Dive">▼</button>
+    </div>
+  </div>
+
+  <div id="hint-chip" data-i18n="hintChip">WASD / Arrows steer · Q/E dive/rise · Shift boost · Drag look · Space auto-cruise</div>
 
   <!-- Bottom Navigation Dock -->
   <nav id="bottom-dock" class="glass">
@@ -1163,6 +1325,10 @@
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><polyline points="9 18 15 12 9 6"/></svg>
       </button>
       <button class="dock-btn speed" id="btn-speed">1.0x</button>
+      <button class="dock-btn pilot-toggle active" id="btn-pilot" title="Toggle Joystick" aria-label="Toggle Pilot Joystick">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="3"/><path d="M12 3v3M12 18v3M3 12h3M18 12h3"/></svg>
+        <span data-i18n="pilotBtn">Pilot</span>
+      </button>
     </div>
 
     <div class="track-wrap">
@@ -1194,7 +1360,11 @@
         tabExplore: 'Explore',
         tabLab: 'Lab',
         tabQuiz: 'Quiz',
-        hintChip: 'Drag to look around · Space to pause · Keys 1–7 jump organs',
+        hintChip: 'WASD / Arrows steer · Q/E dive/rise · Shift boost · Drag look · Space auto-cruise',
+        pilotBtn: 'Pilot',
+        pilotModeLabel: 'Free Pilot',
+        autoModeLabel: 'Auto-Cruise',
+        boostLabel: 'BOOST ⚡',
         secConditions: 'Environment & Secretions',
         secJuice: 'Juice / Source',
         secDigestion: 'Digestion & Reactions',
@@ -1247,7 +1417,11 @@
         tabExplore: '探索',
         tabLab: '實驗',
         tabQuiz: '測驗',
-        hintChip: '拖曳環視四周 · 空白鍵暫停 · 按 1–7 跳至器官',
+        hintChip: 'WASD / 方向鍵駕駛 · Q/E 下潛上浮 · Shift 加速 · 拖曳環視 · 空白鍵自動巡航',
+        pilotBtn: '駕駛',
+        pilotModeLabel: '自由駕駛',
+        autoModeLabel: '自動巡航',
+        boostLabel: '加速推進 ⚡',
         secConditions: '環境條件與分泌物',
         secJuice: '消化液 / 分泌來源',
         secDigestion: '消化作用與酶促反應',
@@ -1751,7 +1925,8 @@
       targetT: null,
       playing: true,
       speed: 1.0,          // 0.5 | 1.0 | 2.0
-      driveDir: 0,         // -1 | 0 | 1 (manual hold buttons / keys)
+      driveDir: 0,         // -1 | 0 | 1 (manual hold buttons)
+      pilotOpen: true,     // show virtual joystick pad in Inside/Sub Cam modes
       panelOpen: window.innerWidth > 820,
       soundOn: false,
       stationIdx: 0,
@@ -1762,6 +1937,20 @@
       peristalsisSpeed: 1.0,
       lookYaw: 0,
       lookPitch: 0,
+      // Free-pilot 3D flight inside the digestive lumen
+      offX: 0,             // screen-right offset from spline center
+      offY: 0,             // screen-up offset from spline center
+      velT: 0,             // spline forward/back velocity
+      velX: 0,             // lateral velocity
+      velY: 0,             // vertical velocity
+      joyX: 0,             // touch joystick [-1, 1] left/right
+      joyY: 0,             // touch joystick [-1, 1] reverse/forward
+      vertInput: 0,        // -1 (dive) | 0 | 1 (rise)
+      boost: false,        // Shift boost
+      bankRoll: 0,         // visual submarine roll into turns
+      divePitch: 0,        // visual submarine pitch while rising/diving
+      freeMode: false,     // true once student steers manually (auto-cruise off)
+      keys: { fwd: false, rev: false, left: false, right: false, up: false, down: false },
       quizIdx: 0,
       quizScore: 0,
       quizStreak: 0,
@@ -2633,6 +2822,27 @@
     const submarine = createSubmarine();
     scene.add(submarine);
 
+    // Lightweight propeller bubble trail (visible in Sub Cam & Overview)
+    const BUBBLE_COUNT = 28;
+    const bubbleGeo = new THREE.SphereGeometry(0.06, 8, 8);
+    const bubbleMat = new THREE.MeshBasicMaterial({
+      color: 0xbbeeff,
+      transparent: true,
+      opacity: 0.55,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+    });
+    const bubbleMesh = new THREE.InstancedMesh(bubbleGeo, bubbleMat, BUBBLE_COUNT);
+    bubbleMesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+    scene.add(bubbleMesh);
+    const bubbles = Array.from({ length: BUBBLE_COUNT }, (_, i) => ({
+      pos: new THREE.Vector3(0, -100, 0),
+      vel: new THREE.Vector3(),
+      age: (i / BUBBLE_COUNT) * 1.4,
+      life: 0.9 + Math.random() * 0.55,
+      scale: 0.5 + Math.random() * 0.85,
+    }));
+
     // =========================================================================
     // 7. INSTANCED LIVING MOLECULES, ENZYMES, BILE, HCl & WATER PARTICLES
     // =========================================================================
@@ -3205,6 +3415,48 @@
       renderPanel();
     }
 
+    const elPilotPad = document.getElementById('pilot-pad');
+    const elPilotMeta = document.getElementById('pilot-meta');
+    const elBtnPilot = document.getElementById('btn-pilot');
+    const elJoyBase = document.getElementById('joy-base');
+    const elJoyThumb = document.getElementById('joy-thumb');
+
+    function updatePilotPadVisibility() {
+      const show = state.pilotOpen && state.camMode !== 'overview';
+      elPilotPad.classList.toggle('hidden', !show);
+      elBtnPilot.classList.toggle('active', state.pilotOpen);
+    }
+
+    function updatePilotMeta() {
+      const t = UI_TEXT[state.lang];
+      if (state.boost && !state.playing && state.camMode !== 'overview') {
+        elPilotMeta.textContent = t.boostLabel;
+        elPilotMeta.classList.add('boost');
+      } else {
+        elPilotMeta.textContent = state.playing ? t.autoModeLabel : t.pilotModeLabel;
+        elPilotMeta.classList.remove('boost');
+      }
+    }
+
+    function enterFreePilot() {
+      if (state.playing || state.targetT !== null) {
+        state.playing = false;
+        state.targetT = null;
+        updatePlayIcon();
+      }
+      state.freeMode = true;
+      updatePilotMeta();
+    }
+
+    function centerSubmarine() {
+      state.offX = 0;
+      state.offY = 0;
+      state.velX = 0;
+      state.velY = 0;
+      state.lookYaw = 0;
+      state.lookPitch = 0;
+    }
+
     function setCameraMode(mode) {
       state.camMode = mode;
       document.querySelectorAll('[data-cam]').forEach(b => b.classList.toggle('active', b.dataset.cam === mode));
@@ -3216,6 +3468,7 @@
       villiMesh.visible = !isOverview;
       bileJetGroup.visible = !isOverview;
       acidOrbGroup.visible = !isOverview;
+      bubbleMesh.visible = mode !== 'inside';
       elCockpit.classList.toggle('hidden', mode !== 'inside');
       controls.enabled = isOverview;
 
@@ -3229,6 +3482,8 @@
         controls.update();
         submarine.scale.setScalar(2.15);
         submarine.userData.coneMat.opacity = 0.0;
+        camera.fov = 64;
+        camera.updateProjectionMatrix();
       } else {
         scene.fog = new THREE.FogExp2(STATIONS[state.stationIdx].fogColor, STATIONS[state.stationIdx].fogDensity);
         submarine.scale.setScalar(mode === 'chase' ? 0.78 : 1.0);
@@ -3240,6 +3495,8 @@
           camera.position.copy(fBack.pos).addScaledVector(fBack.bin, Math.min(0.22, fBack.rad * 0.2));
         }
       }
+      updatePilotPadVisibility();
+      updatePilotMeta();
       updateOverviewPins();
     }
 
@@ -3250,6 +3507,7 @@
     function updatePlayIcon() {
       document.getElementById('icon-play').style.display = state.playing ? 'none' : 'block';
       document.getElementById('icon-pause').style.display = state.playing ? 'block' : 'none';
+      updatePilotMeta();
     }
 
     // Wire buttons
@@ -3281,6 +3539,7 @@
     document.getElementById('btn-lang').addEventListener('click', () => {
       state.lang = state.lang === 'en' ? 'zh' : 'en';
       renderStaticText();
+      updatePilotMeta();
     });
 
     document.getElementById('btn-panel').addEventListener('click', () => {
@@ -3310,7 +3569,10 @@
     document.getElementById('btn-play').addEventListener('click', () => {
       ensureAudio();
       state.playing = !state.playing;
-      if (state.playing) state.targetT = null;
+      if (state.playing) {
+        state.targetT = null;
+        state.freeMode = false;
+      }
       updatePlayIcon();
     });
 
@@ -3323,10 +3585,15 @@
       document.getElementById('btn-speed').textContent = state.speed.toFixed(1) + 'x';
     });
 
+    elBtnPilot.addEventListener('click', () => {
+      state.pilotOpen = !state.pilotOpen;
+      updatePilotPadVisibility();
+    });
+
     // Hold-to-drive buttons for touch/mouse
     function bindHold(id, dir) {
       const el = document.getElementById(id);
-      const start = e => { e.preventDefault(); state.driveDir = dir; state.targetT = null; state.playing = false; updatePlayIcon(); };
+      const start = e => { e.preventDefault(); state.driveDir = dir; enterFreePilot(); };
       const stop = () => { if (state.driveDir === dir) state.driveDir = 0; };
       el.addEventListener('pointerdown', start);
       window.addEventListener('pointerup', stop);
@@ -3335,10 +3602,80 @@
     bindHold('btn-fwd', 1);
     bindHold('btn-rev', -1);
 
+    // Vertical dive / rise hold buttons
+    function bindVert(id, dir) {
+      const el = document.getElementById(id);
+      const start = e => {
+        e.preventDefault();
+        state.vertInput = dir;
+        el.classList.add('active');
+        enterFreePilot();
+      };
+      const stop = () => {
+        if (state.vertInput === dir) state.vertInput = 0;
+        el.classList.remove('active');
+      };
+      el.addEventListener('pointerdown', start);
+      window.addEventListener('pointerup', stop);
+      window.addEventListener('pointercancel', stop);
+    }
+    bindVert('btn-rise', 1);
+    bindVert('btn-dive', -1);
+    document.getElementById('btn-center').addEventListener('click', () => {
+      centerSubmarine();
+      playTone(440, 0.08, 'sine', 0.03);
+    });
+
+    // Touch / Mouse Virtual Analog Joystick (Forward/Back + Left/Right strafe)
+    let joyPointerId = null;
+    function updateJoystick(clientX, clientY) {
+      const rect = elJoyBase.getBoundingClientRect();
+      const cx = rect.left + rect.width * 0.5;
+      const cy = rect.top + rect.height * 0.5;
+      const maxR = rect.width * 0.36;
+      let dx = clientX - cx;
+      let dy = clientY - cy;
+      const dist = Math.hypot(dx, dy);
+      if (dist > maxR) {
+        dx = (dx / dist) * maxR;
+        dy = (dy / dist) * maxR;
+      }
+      elJoyThumb.style.transform = `translate(${dx}px, ${dy}px)`;
+      state.joyX = dx / maxR;   // -1 left .. +1 right
+      state.joyY = -dy / maxR;  // -1 reverse .. +1 forward
+    }
+    function resetJoystick() {
+      joyPointerId = null;
+      state.joyX = 0;
+      state.joyY = 0;
+      elJoyThumb.style.transform = 'translate(0px, 0px)';
+      elJoyBase.classList.remove('active');
+    }
+    elJoyBase.addEventListener('pointerdown', e => {
+      e.preventDefault();
+      e.stopPropagation();
+      joyPointerId = e.pointerId;
+      elJoyBase.setPointerCapture?.(e.pointerId);
+      elJoyBase.classList.add('active');
+      enterFreePilot();
+      updateJoystick(e.clientX, e.clientY);
+    });
+    elJoyBase.addEventListener('pointermove', e => {
+      if (joyPointerId !== e.pointerId) return;
+      updateJoystick(e.clientX, e.clientY);
+    });
+    elJoyBase.addEventListener('pointerup', e => {
+      if (joyPointerId === e.pointerId) resetJoystick();
+    });
+    elJoyBase.addEventListener('pointercancel', e => {
+      if (joyPointerId === e.pointerId) resetJoystick();
+    });
+
     elSlider.addEventListener('input', e => {
       state.t = Number(e.target.value) / 1000;
       state.targetT = null;
       state.playing = false;
+      state.velT = 0;
       updatePlayIcon();
     });
 
@@ -3357,36 +3694,84 @@
       const dy = e.clientY - lastPY;
       lastPX = e.clientX;
       lastPY = e.clientY;
-      state.lookYaw = THREE.MathUtils.clamp(state.lookYaw - dx * 0.0042, -0.78, 0.78);
-      state.lookPitch = THREE.MathUtils.clamp(state.lookPitch - dy * 0.0036, -0.52, 0.52);
+      state.lookYaw = THREE.MathUtils.clamp(state.lookYaw - dx * 0.0052, -1.15, 1.15);
+      state.lookPitch = THREE.MathUtils.clamp(state.lookPitch - dy * 0.0044, -0.78, 0.78);
     });
     window.addEventListener('pointerup', () => { isDraggingLook = false; });
+    renderer.domElement.addEventListener('dblclick', () => {
+      if (state.camMode !== 'overview') centerSubmarine();
+    });
 
-    // Keyboard shortcuts
+    // Full Keyboard Flight Controls (WASD / Arrows / Q-E Dive-Rise / Shift Boost / R Center / Space Auto-Cruise)
     window.addEventListener('keydown', e => {
       if (e.target.tagName === 'INPUT') return;
+      const k = e.key.toLowerCase();
       if (e.code === 'Space') {
         e.preventDefault();
         state.playing = !state.playing;
-        if (state.playing) state.targetT = null;
+        if (state.playing) {
+          state.targetT = null;
+          state.freeMode = false;
+        }
         updatePlayIcon();
-      } else if (e.key === 'ArrowUp' || e.key.toLowerCase() === 'w') {
-        state.driveDir = 1; state.targetT = null; state.playing = false; updatePlayIcon();
-      } else if (e.key === 'ArrowDown' || e.key.toLowerCase() === 's') {
-        state.driveDir = -1; state.targetT = null; state.playing = false; updatePlayIcon();
-      } else if (e.key.toLowerCase() === 'c') {
+      } else if (k === 'w' || e.key === 'ArrowUp') {
+        e.preventDefault();
+        state.keys.fwd = true;
+        enterFreePilot();
+      } else if (k === 's' || e.key === 'ArrowDown') {
+        e.preventDefault();
+        state.keys.rev = true;
+        enterFreePilot();
+      } else if (k === 'a' || e.key === 'ArrowLeft') {
+        e.preventDefault();
+        state.keys.left = true;
+        enterFreePilot();
+      } else if (k === 'd' || e.key === 'ArrowRight') {
+        e.preventDefault();
+        state.keys.right = true;
+        enterFreePilot();
+      } else if (k === 'e') {
+        state.keys.up = true;
+        enterFreePilot();
+      } else if (k === 'q') {
+        state.keys.down = true;
+        enterFreePilot();
+      } else if (k === 'shift') {
+        state.boost = true;
+        updatePilotMeta();
+      } else if (k === 'r') {
+        centerSubmarine();
+      } else if (k === 'c') {
         const order = ['inside', 'chase', 'overview'];
         setCameraMode(order[(order.indexOf(state.camMode) + 1) % 3]);
-      } else if (e.key.toLowerCase() === 'l') {
+      } else if (k === 'l') {
         document.getElementById('btn-panel').click();
       } else if (e.key >= '1' && e.key <= '7') {
         jumpToStation(Number(e.key) - 1);
       }
     });
     window.addEventListener('keyup', e => {
-      if (['ArrowUp', 'ArrowDown', 'w', 's', 'W', 'S'].includes(e.key)) {
-        state.driveDir = 0;
+      const k = e.key.toLowerCase();
+      if (k === 'w' || e.key === 'ArrowUp') state.keys.fwd = false;
+      else if (k === 's' || e.key === 'ArrowDown') state.keys.rev = false;
+      else if (k === 'a' || e.key === 'ArrowLeft') state.keys.left = false;
+      else if (k === 'd' || e.key === 'ArrowRight') state.keys.right = false;
+      else if (k === 'e') state.keys.up = false;
+      else if (k === 'q') state.keys.down = false;
+      else if (k === 'shift') {
+        state.boost = false;
+        updatePilotMeta();
       }
+    });
+
+    // Clear stuck keys if tab loses focus
+    window.addEventListener('blur', () => {
+      Object.keys(state.keys).forEach(k => state.keys[k] = false);
+      state.driveDir = 0;
+      state.vertInput = 0;
+      state.boost = false;
+      resetJoystick();
+      updatePilotMeta();
     });
 
     // =========================================================================
@@ -3400,15 +3785,40 @@
     const targetLightColor = new THREE.Color();
     const tempMat = new THREE.Object3D();
     const subLookQuat = new THREE.Quaternion();
+    const subBankQuat = new THREE.Quaternion();
+    const subPitchQuat = new THREE.Quaternion();
     const subUpRef = new THREE.Vector3(0, 1, 0);
     const camOffsetMat = new THREE.Matrix4();
+    const screenRight = new THREE.Vector3();
+    const screenUp = new THREE.Vector3();
+    const pilotUpHint = new THREE.Vector3();
+    const worldForwardAxis = new THREE.Vector3(0, 0, 1);
+    const worldRightAxis = new THREE.Vector3(1, 0, 0);
+    const rearWorldPos = new THREE.Vector3();
+    let bubbleEmitTimer = 0;
+    let bubbleCursor = 0;
 
     function animate() {
       timer.update();
       const dt = Math.min(timer.getDelta(), 0.05);
       const elapsed = timer.getElapsed();
 
-      // 1. Advance submarine along spline
+      // 1. Gather combined keyboard + touch joystick + hold button inputs
+      const inputFwd = THREE.MathUtils.clamp(
+        (state.keys.fwd ? 1 : 0) - (state.keys.rev ? 1 : 0) + state.driveDir + state.joyY,
+        -1, 1
+      );
+      const inputStrafe = THREE.MathUtils.clamp(
+        (state.keys.right ? 1 : 0) - (state.keys.left ? 1 : 0) + state.joyX,
+        -1, 1
+      );
+      const inputVert = THREE.MathUtils.clamp(
+        (state.keys.up ? 1 : 0) - (state.keys.down ? 1 : 0) + state.vertInput,
+        -1, 1
+      );
+      const boostMul = state.boost ? 1.85 : 1.0;
+
+      // Advance submarine along spline with smooth inertial velocity
       if (state.targetT !== null) {
         const diff = state.targetT - state.t;
         if (Math.abs(diff) < 0.0012) {
@@ -3417,12 +3827,31 @@
         } else {
           state.t += diff * Math.min(1, dt * 4.2);
         }
-      } else if (state.driveDir !== 0) {
-        state.t = THREE.MathUtils.clamp(state.t + state.driveDir * dt * 0.075 * state.speed, 0.005, 0.992);
+        state.velT = 0;
+        // Gently center while auto-piloting to a selected organ
+        state.offX = THREE.MathUtils.damp(state.offX, 0, 4.0, dt);
+        state.offY = THREE.MathUtils.damp(state.offY, 0, 4.0, dt);
       } else if (state.playing) {
-        state.t += dt * 0.0175 * state.speed;
-        if (state.t > 0.992) state.t = 0.008; // smooth endless classroom tour loop!
+        const autoSpeed = 0.0175 * state.speed;
+        state.velT = THREE.MathUtils.damp(state.velT, autoSpeed, 4.0, dt);
+        state.t += state.velT * dt;
+        if (state.t > 0.992) state.t = 0.008;
+        state.offX = THREE.MathUtils.damp(state.offX, 0, 3.0, dt);
+        state.offY = THREE.MathUtils.damp(state.offY, 0, 3.0, dt);
+      } else {
+        // Free-pilot longitudinal thrust with water drag
+        const targetVelT = inputFwd * 0.078 * state.speed * boostMul;
+        state.velT = THREE.MathUtils.damp(state.velT, targetVelT, inputFwd !== 0 ? 5.5 : 3.2, dt);
+        state.t = THREE.MathUtils.clamp(state.t + state.velT * dt, 0.005, 0.992);
       }
+
+      // Free-pilot lateral & vertical inertial motion inside the lumen
+      const targetVelX = inputStrafe * 2.4 * boostMul;
+      const targetVelY = inputVert * 2.0 * boostMul;
+      state.velX = THREE.MathUtils.damp(state.velX, targetVelX, inputStrafe !== 0 ? 6.5 : 3.8, dt);
+      state.velY = THREE.MathUtils.damp(state.velY, targetVelY, inputVert !== 0 ? 6.5 : 3.8, dt);
+      state.offX += state.velX * dt;
+      state.offY += state.velY * dt;
 
       // Update station detection
       const curIdx = getStationAtT(state.t);
@@ -3448,65 +3877,146 @@
         targetLightColor.setHex(curSt.lightColor);
         submarine.userData.headLight.color.lerp(targetLightColor, dt * 2.5);
         hemiLight.intensity = THREE.MathUtils.lerp(hemiLight.intensity, curSt.ambientInt, dt * 2.0);
+
+        // Subtle FOV punch when boosting forward
+        const targetFov = (state.boost && Math.abs(state.velT) > 0.04) ? 72 : 64;
+        if (Math.abs(camera.fov - targetFov) > 0.05) {
+          camera.fov = THREE.MathUtils.damp(camera.fov, targetFov, 5.0, dt);
+          camera.updateProjectionMatrix();
+        }
       }
 
-      // 3. Position & orient submarine smoothly along spline
+      // 3. Build screen-aligned basis (Left/Right/Up/Down always match student's view!)
       const fSub = sampleFrame(state.t);
-      const bobX = Math.sin(elapsed * 1.4) * 0.07;
-      const bobY = Math.cos(elapsed * 1.9) * 0.06;
+      pilotUpHint.copy(Math.abs(fSub.tan.y) < 0.85 ? subUpRef : fSub.bin);
+      screenRight.crossVectors(fSub.tan, pilotUpHint).normalize();
+      if (screenRight.lengthSq() < 0.001) screenRight.copy(fSub.nor);
+      screenUp.crossVectors(screenRight, fSub.tan).normalize();
+
+      // Soft radial wall-slide collision so submarine never exits the digestive tract
+      const maxRadial = Math.max(0.24, fSub.rad - (state.camMode === 'chase' ? 0.56 : 0.44));
+      const curOffLen = Math.hypot(state.offX, state.offY);
+      if (curOffLen > maxRadial) {
+        const s = maxRadial / curOffLen;
+        state.offX *= s;
+        state.offY *= s;
+        // Damp outward velocity component softly on contact
+        state.velX *= 0.82;
+        state.velY *= 0.82;
+      }
+
+      // Gentle ambient buoyancy bobbing
+      const bobAmp = (Math.abs(inputStrafe) > 0.05 || Math.abs(inputVert) > 0.05) ? 0.015 : 0.055;
+      const bobX = Math.sin(elapsed * 1.4) * bobAmp;
+      const bobY = Math.cos(elapsed * 1.9) * bobAmp;
       submarine.position.copy(fSub.pos)
-        .addScaledVector(fSub.nor, bobX)
-        .addScaledVector(fSub.bin, bobY);
+        .addScaledVector(screenRight, state.offX + bobX)
+        .addScaledVector(screenUp, state.offY + bobY);
 
+      // Orient submarine forward with responsive banking roll & climb/dive pitch!
       const fAhead = sampleFrame(Math.min(1, state.t + 0.025));
-      camOffsetMat.lookAt(fAhead.pos, submarine.position, Math.abs(fSub.tan.y) < 0.9 ? subUpRef : new THREE.Vector3(0, 0, 1));
+      const aimTarget = fAhead.pos.clone()
+        .addScaledVector(screenRight, state.offX * 0.65 + state.velX * 0.28)
+        .addScaledVector(screenUp, state.offY * 0.65 + state.velY * 0.28);
+      camOffsetMat.lookAt(aimTarget, submarine.position, pilotUpHint);
       subLookQuat.setFromRotationMatrix(camOffsetMat);
-      submarine.quaternion.slerp(subLookQuat, Math.min(1, dt * 6));
+      state.bankRoll = THREE.MathUtils.damp(state.bankRoll, -state.velX * 0.16, 6.0, dt);
+      state.divePitch = THREE.MathUtils.damp(state.divePitch, -state.velY * 0.14, 6.0, dt);
+      subBankQuat.setFromAxisAngle(worldForwardAxis, state.bankRoll);
+      subPitchQuat.setFromAxisAngle(worldRightAxis, state.divePitch);
+      subLookQuat.multiply(subBankQuat).multiply(subPitchQuat);
+      submarine.quaternion.slerp(subLookQuat, Math.min(1, dt * 8));
 
-      // Spin propellers & pulse beacon
-      const propSpeed = (state.playing || state.driveDir !== 0 || state.targetT !== null) ? 14 * state.speed : 3.5;
+      // Spin propellers faster with thrust & boost
+      const thrustMag = Math.max(Math.abs(state.velT) / 0.06, Math.abs(state.velX) / 2.2, Math.abs(state.velY) / 2.0);
+      const propSpeed = 4.0 + thrustMag * 22.0 * (state.boost ? 1.5 : 1.0);
       submarine.userData.props.forEach((p, idx) => {
         p.rotation.z += dt * propSpeed * (idx === 0 ? 1 : -1);
       });
       submarine.userData.beacon.scale.setScalar(0.85 + 0.35 * Math.sin(elapsed * 5.0));
 
-      // Gentle return-to-center when not dragging look-around
-      if (!isDraggingLook && state.camMode !== 'overview') {
+      // Only gently drift look back during Auto-Cruise; in Free Pilot keep student's aim!
+      if (!isDraggingLook && state.camMode !== 'overview' && state.playing) {
         state.lookYaw *= 1 - dt * 1.4;
         state.lookPitch *= 1 - dt * 1.4;
       }
 
-      // 4. Camera placement
+      // 4. Camera placement (clamped strictly inside curved lumen walls)
       if (state.camMode === 'inside') {
         submarine.visible = false;
-        const lookDist = 0.05;
-        const eyePos = submarine.position.clone().addScaledVector(fSub.tan, 0.38);
-        const targetPos = sampleFrame(Math.min(1, state.t + lookDist)).pos.clone();
-        const dir = targetPos.sub(eyePos).normalize();
-        // Apply subtle user look offset
-        dir.applyAxisAngle(fSub.bin, state.lookPitch * 0.7);
-        dir.applyAxisAngle(fSub.nor, state.lookYaw * 0.7);
+        const eyePos = submarine.position.clone().addScaledVector(fSub.tan, 0.34);
+        // Aim forward + slight steering anticipation + student's look drag
+        const dir = fSub.tan.clone();
+        dir.addScaledVector(screenRight, state.velX * 0.06);
+        dir.addScaledVector(screenUp, state.velY * 0.06);
+        dir.normalize();
+        dir.applyAxisAngle(screenUp, state.lookYaw * 0.85);
+        dir.applyAxisAngle(screenRight, state.lookPitch * 0.78);
         camera.position.copy(eyePos);
-        camera.up.lerp(Math.abs(fSub.tan.y) < 0.85 ? subUpRef : fSub.bin, dt * 3.0).normalize();
+        camera.up.lerp(screenUp, dt * 4.5).normalize();
         camera.lookAt(eyePos.clone().addScaledVector(dir, 5.0));
       } else if (state.camMode === 'chase') {
         submarine.visible = true;
-        const fBack = sampleFrame(Math.max(0.002, state.t - 0.014));
-        const safeOff = Math.min(0.22, fBack.rad * 0.18);
+        const fBack = sampleFrame(Math.max(0.002, state.t - 0.0145));
+        const backUpHint = Math.abs(fBack.tan.y) < 0.85 ? subUpRef : fBack.bin;
+        const backRight = new THREE.Vector3().crossVectors(fBack.tan, backUpHint).normalize();
+        const backUp = new THREE.Vector3().crossVectors(backRight, fBack.tan).normalize();
+        // Follow submarine laterally/vertically while guaranteeing camera stays inside wall
+        let cX = state.offX * 0.6 + Math.sin(state.lookYaw) * 0.35;
+        let cY = state.offY * 0.6 + Math.min(0.48, fBack.rad * 0.30);
+        const maxCamR = Math.max(0.18, fBack.rad - 0.34);
+        const cLen = Math.hypot(cX, cY);
+        if (cLen > maxCamR) {
+          cX = (cX / cLen) * maxCamR;
+          cY = (cY / cLen) * maxCamR;
+        }
         const chasePos = fBack.pos.clone()
-          .addScaledVector(fBack.bin, safeOff)
-          .addScaledVector(fBack.nor, Math.sin(state.lookYaw) * Math.min(0.28, fBack.rad * 0.22));
+          .addScaledVector(backRight, cX)
+          .addScaledVector(backUp, cY);
         camera.position.lerp(chasePos, Math.min(1, dt * 14));
-        camera.up.lerp(Math.abs(fSub.tan.y) < 0.85 ? subUpRef : fSub.bin, dt * 3.0).normalize();
-        const focus = submarine.position.clone().addScaledVector(fSub.tan, 0.95);
-        focus.addScaledVector(fSub.nor, -state.lookYaw * 0.7);
-        focus.addScaledVector(fSub.bin, state.lookPitch * 0.6);
+        camera.up.lerp(screenUp, dt * 4.0).normalize();
+        const focus = submarine.position.clone()
+          .addScaledVector(fSub.tan, 0.95)
+          .addScaledVector(screenRight, -state.lookYaw * 0.75)
+          .addScaledVector(screenUp, state.lookPitch * 0.6);
         camera.lookAt(focus);
       } else {
         submarine.visible = true;
         camera.up.set(0, 1, 0);
         controls.update();
         updateOverviewPins();
+      }
+
+      // 4b. Propeller bubble wake particles (in Sub Cam & Overview)
+      if (bubbleMesh.visible) {
+        const emitInterval = state.boost ? 0.025 : (thrustMag > 0.15 ? 0.055 : 0.14);
+        bubbleEmitTimer += dt;
+        if (bubbleEmitTimer >= emitInterval) {
+          bubbleEmitTimer = 0;
+          const b = bubbles[bubbleCursor % BUBBLE_COUNT];
+          bubbleCursor++;
+          rearWorldPos.set((Math.random() - 0.5) * 0.38, (Math.random() - 0.5) * 0.14, -0.82);
+          rearWorldPos.applyQuaternion(submarine.quaternion).multiplyScalar(submarine.scale.x).add(submarine.position);
+          b.pos.copy(rearWorldPos);
+          b.vel.set((Math.random() - 0.5) * 0.25, 0.22 + Math.random() * 0.25, (Math.random() - 0.5) * 0.25);
+          b.age = 0;
+          b.life = 0.75 + Math.random() * 0.55;
+        }
+        for (let i = 0; i < BUBBLE_COUNT; i++) {
+          const b = bubbles[i];
+          b.age += dt;
+          if (b.age >= b.life) {
+            tempMat.scale.setScalar(0.001);
+          } else {
+            b.pos.addScaledVector(b.vel, dt);
+            const k = 1 - b.age / b.life;
+            tempMat.position.copy(b.pos);
+            tempMat.scale.setScalar(b.scale * k * submarine.scale.x);
+          }
+          tempMat.updateMatrix();
+          bubbleMesh.setMatrixAt(i, tempMat.matrix);
+        }
+        bubbleMesh.instanceMatrix.needsUpdate = true;
       }
 
       // 5. Animate peristalsis squeeze waves in oesophagus & colon
@@ -3606,6 +4116,8 @@
 
     // Initial render of UI
     updatePlayIcon();
+    updatePilotPadVisibility();
+    updatePilotMeta();
     renderStaticText();
     showStationBanner(0);
 
@@ -3613,12 +4125,24 @@
     window.__BIO_SUB__ = {
       setStation: (idx) => jumpToStation(idx, true),
       setCam: (m) => setCameraMode(m),
-      setLang: (l) => { state.lang = l; renderStaticText(); },
+      setLang: (l) => { state.lang = l; renderStaticText(); updatePilotMeta(); },
       setTab: (tab) => { document.querySelector(`[data-tab="${tab}"]`).click(); },
       setMeal: (m) => { state.meal = m; renderPanel(); },
       setBile: (open) => { state.bileOpen = open; updateTelemetryUI(); renderPanel(); },
       setAcid: (v) => { state.acidLevel = v; updateTelemetryUI(); renderPanel(); },
-      getState: () => ({ t: state.t, station: STATIONS[state.stationIdx].id, camMode: state.camMode, lang: state.lang }),
+      setJoy: (x, y) => { state.joyX = x; state.joyY = y; enterFreePilot(); },
+      setVert: (v) => { state.vertInput = v; enterFreePilot(); },
+      centerSub: () => centerSubmarine(),
+      getState: () => ({
+        t: state.t,
+        offX: Number(state.offX.toFixed(3)),
+        offY: Number(state.offY.toFixed(3)),
+        playing: state.playing,
+        freeMode: state.freeMode,
+        station: STATIONS[state.stationIdx].id,
+        camMode: state.camMode,
+        lang: state.lang
+      }),
       getStats: () => ({ calls: renderer.info.render.calls, triangles: renderer.info.render.triangles }),
     };
   </script>
