@@ -1487,7 +1487,7 @@
         num: 1,
         tStart: 0.00,
         tEnd: 0.11,
-        tFocus: 0.045,
+        tFocus: 0.012,
         name: { en: 'Mouth (Buccal Cavity)', zh: '口腔' },
         short: { en: 'Mouth', zh: '口腔' },
         ph: 7.0,
@@ -2243,20 +2243,22 @@
         bctx.stroke();
       }
 
-      // Fine organic capillary veins
+      // Soft organic capillary veins (smooth curved branches)
       ctx.lineCap = 'round';
-      for (let v = 0; v < 55; v++) {
-        let vx = (v * 97) % size;
-        let vy = (v * 53) % size;
+      for (let v = 0; v < 36; v++) {
+        let vx = ((v * 113 + 31) % size);
+        let vy = ((v * 71 + 19) % size);
         ctx.beginPath();
         ctx.moveTo(vx, vy);
-        for (let s = 0; s < 7; s++) {
-          vx += Math.sin(v * 3.1 + s * 1.7) * 18;
-          vy += Math.cos(v * 1.9 + s * 2.1) * 18;
-          ctx.lineTo(vx, vy);
+        for (let s = 0; s < 5; s++) {
+          const cx = vx + Math.sin(v * 2.3 + s * 1.4) * 14;
+          const cy = vy + Math.cos(v * 1.7 + s * 1.1) * 16;
+          vx += Math.sin(v * 2.3 + s * 1.4 + 0.5) * 20;
+          vy += Math.cos(v * 1.7 + s * 1.1 + 0.4) * 20;
+          ctx.quadraticCurveTo(cx, cy, vx, vy);
         }
-        ctx.strokeStyle = 'rgba(148, 28, 48, 0.16)';
-        ctx.lineWidth = 1.2 + (v % 3) * 0.5;
+        ctx.strokeStyle = 'rgba(138, 32, 52, 0.11)';
+        ctx.lineWidth = 1.0 + (v % 2) * 0.6;
         ctx.stroke();
       }
 
@@ -2435,49 +2437,125 @@
     // 5. ANATOMICAL LANDMARKS: TEETH, TONGUE, ACCESSORY ORGANS, SPHINCTERS, VILLI
     // =========================================================================
 
-    // --- 5a. Teeth & Tongue inside the Mouth (t ≈ 0.025–0.055) ---
+    // --- 5a. Teeth, Gums, Tongue & Uvula inside the Mouth (framed clearly ahead at t ≈ 0.022–0.068) ---
     const mouthGroup = new THREE.Group();
     const toothMat = new THREE.MeshPhysicalMaterial({
-      color: 0xf7f3e8,
-      roughness: 0.22,
+      color: 0xfffaf0,
+      emissive: 0x2a241b,
+      emissiveIntensity: 0.22,
+      roughness: 0.16,
       metalness: 0.0,
-      clearcoat: 0.85,
-      clearcoatRoughness: 0.12,
+      clearcoat: 0.95,
+      clearcoatRoughness: 0.08,
     });
-    const fMouth = sampleFrame(0.048);
+    const gumMat = new THREE.MeshPhysicalMaterial({
+      color: 0xd94f6f,
+      emissive: 0x3b0f1b,
+      emissiveIntensity: 0.22,
+      roughness: 0.36,
+      clearcoat: 0.65,
+      clearcoatRoughness: 0.22,
+    });
+
+    const fMouth = sampleFrame(0.036);
+    const mUpHint = Math.abs(fMouth.tan.y) < 0.9 ? new THREE.Vector3(0, 1, 0) : fMouth.bin;
+    // Right-handed basis (det = +1): +X = screen left, +Y = screen up, +Z = forward into throat (+tan)
+    const mLeft = new THREE.Vector3().crossVectors(mUpHint, fMouth.tan).normalize();
+    const mUp = new THREE.Vector3().crossVectors(fMouth.tan, mLeft).normalize();
+
     const toothAnchor = new THREE.Group();
     toothAnchor.position.copy(fMouth.pos);
-    const lookM = new THREE.Matrix4().lookAt(
-      fMouth.pos,
-      fMouth.pos.clone().add(fMouth.tan),
-      new THREE.Vector3(0, 1, 0)
-    );
-    toothAnchor.quaternion.setFromRotationMatrix(lookM);
+    toothAnchor.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(mLeft, mUp, fMouth.tan));
 
-    // Upper & lower tooth arches around mouth cavity
-    for (const sideY of [1, -1]) {
-      for (let i = -5; i <= 5; i++) {
-        const angle = (i / 6.2) * Math.PI * 0.75;
-        const tooth = new THREE.Mesh(
-          new THREE.CapsuleGeometry(0.19, Math.abs(i) <= 2 ? 0.34 : 0.26, 6, 10),
-          toothMat
-        );
-        tooth.position.set(Math.sin(angle) * 2.15, sideY * (1.72 + Math.cos(angle) * 0.32), Math.cos(angle) * 0.9 - 0.8);
-        tooth.rotation.x = sideY * 0.22;
-        toothAnchor.add(tooth);
+    const upperJaw = new THREE.Group();
+    const lowerJaw = new THREE.Group();
+    toothAnchor.add(upperJaw, lowerJaw);
+
+    // Sculpted upper & lower U-shaped gum arches + 14 distinct teeth per jaw (28 total)
+    const jawConfigs = [
+      { grp: upperJaw, dirY: 1, baseY: 1.32 },
+      { grp: lowerJaw, dirY: -1, baseY: -1.32 },
+    ];
+    for (const jc of jawConfigs) {
+      const gumPts = [];
+      for (let k = -7; k <= 7; k++) {
+        const u = k / 7; // -1..1
+        const angle = u * Math.PI * 0.58;
+        const gx = Math.sin(angle) * 1.56;
+        const gz = (1.0 - Math.cos(angle)) * 2.1 - 0.15;
+        const gy = jc.baseY * (0.94 + 0.08 * Math.abs(u));
+        gumPts.push(new THREE.Vector3(gx, gy, gz));
+      }
+      const gumCurve = new THREE.CatmullRomCurve3(gumPts);
+      const gumArch = new THREE.Mesh(new THREE.TubeGeometry(gumCurve, 28, 0.28, 12, false), gumMat);
+      jc.grp.add(gumArch);
+
+      // 14 distinct teeth per arch (4 incisors, 2 canines, 8 premolars/molars)
+      for (let i = -7; i < 7; i++) {
+        const idxFromCenter = Math.abs(i + 0.5); // 0.5, 1.5, 2.5, 3.5, 4.5, 5.5, 6.5
+        const u = (i + 0.5) / 6.8;
+        const angle = u * Math.PI * 0.56;
+        const tx = Math.sin(angle) * 1.48;
+        const tz = (1.0 - Math.cos(angle)) * 2.05 - 0.15;
+        const ty = jc.baseY * (0.90 + 0.06 * Math.abs(u)) - jc.dirY * 0.26;
+
+        let toothGeo;
+        if (idxFromCenter < 2.0) {
+          // Flat chisel-like Incisors (cut food)
+          toothGeo = new THREE.BoxGeometry(0.24, 0.42, 0.14, 2, 2, 2);
+          toothGeo.scale(1.0, 1.0, 0.92);
+        } else if (idxFromCenter < 3.0) {
+          // Pointed Canines (tear food)
+          toothGeo = new THREE.ConeGeometry(0.14, 0.50, 12);
+          if (jc.dirY > 0) toothGeo.rotateX(Math.PI);
+        } else {
+          // Broad sturdy Premolars & Molars (crush & grind food)
+          const rMolar = idxFromCenter > 4.5 ? 0.18 : 0.155;
+          toothGeo = new THREE.CylinderGeometry(rMolar * 0.94, rMolar * 1.06, 0.36, 12);
+        }
+        const tooth = new THREE.Mesh(toothGeo, toothMat);
+        tooth.position.set(tx, ty, tz);
+        tooth.rotation.y = angle * 0.92;
+        tooth.rotation.x = jc.dirY * 0.08;
+        jc.grp.add(tooth);
       }
     }
-    // Sculpted tongue mound at floor of mouth
+
+    // Soft bright headlamp helper inside the mouth so gleaming teeth always pop!
+    const mouthLight = new THREE.PointLight(0xfff5eb, 14, 14, 1.5);
+    mouthLight.position.set(0, 0.15, 0.5);
+    toothAnchor.add(mouthLight);
+
+    // Sculpted muscular tongue resting along floor of mouth + papillae bumps
     const tongueMat = new THREE.MeshPhysicalMaterial({
-      color: 0xd95f76,
+      color: 0xe05d78,
+      emissive: 0x380c17,
+      emissiveIntensity: 0.18,
       roughness: 0.42,
       clearcoat: 0.55,
       clearcoatRoughness: 0.3,
     });
-    const tongue = new THREE.Mesh(new THREE.SphereGeometry(1.45, 24, 18), tongueMat);
-    tongue.scale.set(1.15, 0.42, 1.5);
-    tongue.position.set(0, -1.95, 0.4);
+    const tongue = new THREE.Mesh(new THREE.SphereGeometry(1.18, 24, 18), tongueMat);
+    tongue.scale.set(0.95, 0.38, 1.48);
+    tongue.position.set(0, -1.22, 0.95);
     toothAnchor.add(tongue);
+
+    // Subtle taste papillae bumps on top of tongue
+    const papillaGeo = new THREE.SphereGeometry(0.055, 8, 6);
+    const papillaMat = new THREE.MeshStandardMaterial({ color: 0xf47b93, roughness: 0.55 });
+    for (let p = 0; p < 22; p++) {
+      const pa = (p * 2.3999) % (Math.PI * 2);
+      const pr = 0.22 + (p / 22) * 0.72;
+      const pap = new THREE.Mesh(papillaGeo, papillaMat);
+      pap.position.set(Math.cos(pa) * pr * 0.9, -0.78 + (1 - pr) * 0.04, 0.95 + Math.sin(pa) * pr * 1.15);
+      toothAnchor.add(pap);
+    }
+
+    // Soft palate & realistic dangling uvula at the back of the oral cavity
+    const uvula = new THREE.Mesh(new THREE.CapsuleGeometry(0.11, 0.24, 8, 12), gumMat);
+    uvula.position.set(0, 1.24, 2.35);
+    toothAnchor.add(uvula);
+
     mouthGroup.add(toothAnchor);
     scene.add(mouthGroup);
 
@@ -3832,7 +3910,8 @@
         state.offX = THREE.MathUtils.damp(state.offX, 0, 4.0, dt);
         state.offY = THREE.MathUtils.damp(state.offY, 0, 4.0, dt);
       } else if (state.playing) {
-        const autoSpeed = 0.0175 * state.speed;
+        const mouthEase = state.t < 0.075 ? 0.55 : 1.0;
+        const autoSpeed = 0.0175 * state.speed * mouthEase;
         state.velT = THREE.MathUtils.damp(state.velT, autoSpeed, 4.0, dt);
         state.t += state.velT * dt;
         if (state.t > 0.992) state.t = 0.008;
@@ -4018,6 +4097,13 @@
         }
         bubbleMesh.instanceMatrix.needsUpdate = true;
       }
+
+      // 4c. Gentle living chewing motion inside the mouth (keeps wide passage for submarine)
+      const chew = Math.sin(elapsed * 2.2) * 0.11;
+      upperJaw.position.y = chew;
+      lowerJaw.position.y = -chew;
+      tongue.position.y = -1.22 + Math.sin(elapsed * 2.2 + 0.8) * 0.07;
+      uvula.rotation.z = Math.sin(elapsed * 1.9) * 0.09;
 
       // 5. Animate peristalsis squeeze waves in oesophagus & colon
       periRings.forEach((ring, i) => {
