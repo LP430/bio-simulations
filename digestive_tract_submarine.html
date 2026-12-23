@@ -1,0 +1,3626 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>HKDSE Biology — Digestive Tract 3D Submarine Explorer | 消化道潛艇探險</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%23081421'/%3E%3Cpath d='M8 34c6-9 14-14 25-14 13 0 21 6 23 14-2 8-10 14-23 14-11 0-19-5-25-14z' fill='%23fbbf24'/%3E%3Ccircle cx='39' cy='34' r='6' fill='%2338bdf8' stroke='%23081421' stroke-width='3'/%3E%3C/svg%3E" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;600;700&family=Noto+Sans+TC:wght@400;500;700;900&display=swap" rel="stylesheet" />
+  <script type="importmap">
+  {
+    "imports": {
+      "three": "https://cdn.jsdelivr.net/npm/three@0.188.0/build/three.module.js",
+      "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.188.0/examples/jsm/"
+    }
+  }
+  </script>
+  <style>
+    :root {
+      --bg-deep: #060d18;
+      --glass: rgba(9, 18, 33, 0.78);
+      --glass-strong: rgba(7, 15, 29, 0.90);
+      --glass-soft: rgba(255, 255, 255, 0.06);
+      --border: rgba(148, 209, 255, 0.18);
+      --border-strong: rgba(94, 234, 212, 0.42);
+      --text: #eef6ff;
+      --text-dim: #9ab3cc;
+      --accent: #38bdf8;
+      --accent-teal: #2dd4bf;
+      --accent-amber: #fbbf24;
+      --accent-rose: #fb7185;
+      --accent-emerald: #34d399;
+      --accent-violet: #a78bfa;
+      --ph-color: #2dd4bf;
+      --safe-top: env(safe-area-inset-top, 0px);
+      --safe-bottom: env(safe-area-inset-bottom, 0px);
+      --safe-left: env(safe-area-inset-left, 0px);
+      --safe-right: env(safe-area-inset-right, 0px);
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: var(--bg-deep);
+      color: var(--text);
+      font-family: 'Inter', 'Noto Sans TC', system-ui, -apple-system, sans-serif;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    #canvas-wrap {
+      position: fixed;
+      inset: 0;
+      z-index: 1;
+      touch-action: none;
+      background: radial-gradient(circle at 50% 45%, #11223a 0%, #050b14 100%);
+    }
+
+    #canvas-wrap canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      touch-action: none;
+    }
+
+    /* Subtle Submarine Cockpit Reticle Overlay (only in Inside POV) */
+    #cockpit-overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 2;
+      pointer-events: none;
+      opacity: 1;
+      transition: opacity 0.45s ease;
+      background:
+        radial-gradient(ellipse 78% 72% at 50% 50%, transparent 56%, rgba(3, 10, 20, 0.56) 100%);
+    }
+    #cockpit-overlay.hidden {
+      opacity: 0;
+    }
+    .cockpit-corner {
+      position: absolute;
+      width: 48px;
+      height: 48px;
+      border: 2px solid rgba(56, 189, 248, 0.28);
+      pointer-events: none;
+    }
+    .cockpit-corner.tl { top: calc(74px + var(--safe-top)); left: calc(16px + var(--safe-left)); border-right: 0; border-bottom: 0; border-radius: 10px 0 0 0; }
+    .cockpit-corner.bl { bottom: calc(96px + var(--safe-bottom)); left: calc(16px + var(--safe-left)); border-right: 0; border-top: 0; border-radius: 0 0 0 10px; }
+    .cockpit-reticle {
+      position: absolute;
+      left: 50%;
+      top: 50%;
+      transform: translate(-50%, -50%);
+      width: 84px;
+      height: 84px;
+      border-radius: 50%;
+      border: 1px dashed rgba(94, 234, 212, 0.25);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .cockpit-reticle::before, .cockpit-reticle::after {
+      content: '';
+      position: absolute;
+      background: rgba(94, 234, 212, 0.35);
+    }
+    .cockpit-reticle::before { width: 14px; height: 1.5px; }
+    .cockpit-reticle::after { width: 1.5px; height: 14px; }
+
+    /* Shared Glass Surface */
+    .glass {
+      background: var(--glass);
+      backdrop-filter: blur(16px) saturate(140%);
+      -webkit-backdrop-filter: blur(16px) saturate(140%);
+      border: 1px solid var(--border);
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.38), inset 0 1px 0 rgba(255, 255, 255, 0.06);
+    }
+
+    /* TOP BAR */
+    #top-bar {
+      position: fixed;
+      top: calc(10px + var(--safe-top));
+      left: calc(12px + var(--safe-left));
+      right: calc(12px + var(--safe-right));
+      z-index: 20;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      pointer-events: none;
+    }
+    #top-bar > * { pointer-events: auto; }
+
+    .brand-chip {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 7px 14px 7px 9px;
+      border-radius: 16px;
+      min-height: 46px;
+    }
+    .brand-icon {
+      width: 34px;
+      height: 34px;
+      border-radius: 11px;
+      background: linear-gradient(135deg, #fbbf24 0%, #f59e0b 55%, #0ea5e9 100%);
+      display: grid;
+      place-items: center;
+      box-shadow: 0 0 16px rgba(251, 191, 36, 0.32);
+      flex-shrink: 0;
+    }
+    .brand-text h1 {
+      margin: 0;
+      font-size: 13.5px;
+      font-weight: 800;
+      letter-spacing: 0.01em;
+      line-height: 1.15;
+    }
+    .brand-text span {
+      display: block;
+      font-size: 11px;
+      color: var(--accent-teal);
+      font-weight: 600;
+      letter-spacing: 0.03em;
+    }
+
+    .top-center {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      padding: 4px;
+      border-radius: 15px;
+    }
+
+    .seg-btn {
+      appearance: none;
+      border: 1px solid transparent;
+      background: transparent;
+      color: var(--text-dim);
+      font-family: inherit;
+      font-size: 12px;
+      font-weight: 600;
+      padding: 0 12px;
+      height: 38px;
+      border-radius: 11px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      transition: all 0.2s ease;
+      white-space: nowrap;
+    }
+    .seg-btn:hover {
+      color: var(--text);
+      background: rgba(255, 255, 255, 0.08);
+    }
+    .seg-btn.active {
+      color: #05131f;
+      background: linear-gradient(135deg, #38bdf8, #2dd4bf);
+      box-shadow: 0 4px 14px rgba(45, 212, 191, 0.32);
+    }
+
+    .top-actions {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .icon-pill {
+      appearance: none;
+      border: 1px solid var(--border);
+      background: var(--glass);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      color: var(--text);
+      font-family: inherit;
+      font-size: 12px;
+      font-weight: 700;
+      height: 44px;
+      min-width: 44px;
+      padding: 0 12px;
+      border-radius: 14px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      transition: all 0.18s ease;
+      box-shadow: 0 8px 20px rgba(0,0,0,0.28);
+    }
+    .icon-pill:hover { border-color: var(--border-strong); background: rgba(17, 34, 58, 0.9); }
+    .icon-pill.active { border-color: var(--accent-teal); color: var(--accent-teal); background: rgba(45, 212, 191, 0.14); }
+
+    /* LEFT LIVE TELEMETRY STRIP */
+    #telemetry-strip {
+      position: fixed;
+      top: calc(70px + var(--safe-top));
+      left: calc(12px + var(--safe-left));
+      z-index: 15;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      width: 244px;
+      pointer-events: none;
+    }
+    #telemetry-strip > * { pointer-events: auto; }
+
+    .tele-card {
+      border-radius: 15px;
+      padding: 10px 12px;
+    }
+    .tele-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      font-size: 11px;
+      color: var(--text-dim);
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+    }
+    .tele-value {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 18px;
+      font-weight: 700;
+      color: var(--ph-color);
+      line-height: 1.15;
+    }
+    .ph-bar {
+      position: relative;
+      height: 8px;
+      border-radius: 999px;
+      margin-top: 7px;
+      background: linear-gradient(90deg,
+        #ef4444 0%,
+        #f97316 14%,
+        #facc15 28%,
+        #84cc16 42%,
+        #22c55e 50%,
+        #14b8a6 62%,
+        #06b6d4 75%,
+        #3b82f6 88%,
+        #8b5cf6 100%
+      );
+      box-shadow: inset 0 1px 2px rgba(0,0,0,0.45);
+    }
+    .ph-marker {
+      position: absolute;
+      top: -3px;
+      width: 6px;
+      height: 14px;
+      border-radius: 3px;
+      background: #fff;
+      box-shadow: 0 0 10px rgba(255,255,255,0.9), 0 0 0 2px rgba(0,0,0,0.55);
+      transform: translateX(-50%);
+      transition: left 0.35s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    .ph-scale-labels {
+      display: flex;
+      justify-content: space-between;
+      margin-top: 3px;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 9.5px;
+      color: var(--text-dim);
+    }
+    .tele-status {
+      margin-top: 4px;
+      font-size: 11.5px;
+      font-weight: 600;
+      color: var(--text);
+    }
+
+    .legend-card {
+      border-radius: 15px;
+      padding: 9px 11px;
+    }
+    .legend-title {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 10.5px;
+      font-weight: 700;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      color: var(--text-dim);
+      margin-bottom: 6px;
+      cursor: pointer;
+    }
+    .legend-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 4px 8px;
+    }
+    .legend-card.collapsed .legend-grid { display: none; }
+    .legend-item {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 10.8px;
+      color: #dbe9f7;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .dot {
+      width: 9px;
+      height: 9px;
+      border-radius: 50%;
+      flex-shrink: 0;
+      box-shadow: 0 0 8px currentColor;
+    }
+
+    /* STATION ENTER TOAST */
+    #station-banner {
+      position: fixed;
+      top: calc(74px + var(--safe-top));
+      left: 50%;
+      transform: translate(-50%, -14px);
+      z-index: 16;
+      padding: 8px 18px;
+      border-radius: 999px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      pointer-events: none;
+      opacity: 0;
+      transition: all 0.35s cubic-bezier(0.22, 1, 0.36, 1);
+      white-space: nowrap;
+    }
+    #station-banner.show {
+      opacity: 1;
+      transform: translate(-50%, 0);
+    }
+    #station-banner .badge-num {
+      width: 24px;
+      height: 24px;
+      border-radius: 50%;
+      display: grid;
+      place-items: center;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 12px;
+      font-weight: 800;
+      color: #05111c;
+      background: var(--ph-color);
+    }
+    #station-banner strong { font-size: 14px; font-weight: 800; }
+    #station-banner small { font-size: 11.5px; color: var(--text-dim); font-weight: 600; }
+
+    /* RIGHT SIDEBAR PANEL (Explore / Experiment / Quiz) */
+    #side-panel {
+      position: fixed;
+      top: calc(70px + var(--safe-top));
+      right: calc(12px + var(--safe-right));
+      bottom: calc(96px + var(--safe-bottom));
+      width: 356px;
+      z-index: 18;
+      border-radius: 20px;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      transition: transform 0.32s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.25s ease;
+    }
+    #side-panel.collapsed {
+      transform: translateX(calc(100% + 24px));
+      opacity: 0;
+      pointer-events: none;
+    }
+
+    .panel-tabs {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 4px;
+      padding: 8px;
+      border-bottom: 1px solid var(--border);
+      background: rgba(5, 11, 22, 0.55);
+      flex-shrink: 0;
+    }
+    .tab-btn {
+      appearance: none;
+      border: 0;
+      background: transparent;
+      color: var(--text-dim);
+      font-family: inherit;
+      font-size: 12px;
+      font-weight: 700;
+      height: 38px;
+      border-radius: 11px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 5px;
+      transition: all 0.18s ease;
+    }
+    .tab-btn:hover { background: rgba(255,255,255,0.06); color: var(--text); }
+    .tab-btn.active {
+      background: rgba(56, 189, 248, 0.2);
+      color: #7dd3fc;
+      box-shadow: inset 0 0 0 1px rgba(56, 189, 248, 0.45);
+    }
+
+    .panel-body {
+      padding: 14px 15px 18px;
+      overflow-y: auto;
+      flex: 1;
+      scrollbar-width: thin;
+      scrollbar-color: rgba(148, 209, 255, 0.28) transparent;
+    }
+    .panel-body::-webkit-scrollbar { width: 5px; }
+    .panel-body::-webkit-scrollbar-thumb { background: rgba(148, 209, 255, 0.28); border-radius: 999px; }
+
+    .organ-header {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 10px;
+      margin-bottom: 10px;
+    }
+    .organ-kicker {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 10.5px;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--ph-color);
+      margin-bottom: 2px;
+    }
+    .organ-title {
+      margin: 0;
+      font-size: 20px;
+      font-weight: 800;
+      line-height: 1.15;
+    }
+    .organ-sub {
+      font-size: 12.5px;
+      color: var(--text-dim);
+      margin-top: 2px;
+      font-weight: 500;
+    }
+    .organ-ph-badge {
+      padding: 6px 10px;
+      border-radius: 12px;
+      background: rgba(255,255,255,0.06);
+      border: 1px solid var(--border);
+      text-align: center;
+      flex-shrink: 0;
+    }
+    .organ-ph-badge b {
+      display: block;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 14px;
+      color: var(--ph-color);
+    }
+    .organ-ph-badge span {
+      font-size: 10px;
+      color: var(--text-dim);
+      font-weight: 600;
+    }
+
+    .tag-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-bottom: 12px;
+    }
+    .tag {
+      font-size: 10.8px;
+      font-weight: 700;
+      padding: 4px 9px;
+      border-radius: 999px;
+      letter-spacing: 0.01em;
+    }
+    .tag.mech { background: rgba(251, 191, 36, 0.16); color: #fcd34d; border: 1px solid rgba(251, 191, 36, 0.35); }
+    .tag.chem { background: rgba(56, 189, 248, 0.16); color: #7dd3fc; border: 1px solid rgba(56, 189, 248, 0.35); }
+    .tag.abs  { background: rgba(52, 211, 153, 0.16); color: #6ee7b7; border: 1px solid rgba(52, 211, 153, 0.35); }
+    .tag.noenz { background: rgba(251, 113, 133, 0.16); color: #fda4af; border: 1px solid rgba(251, 113, 133, 0.35); }
+    .tag.egest { background: rgba(167, 139, 250, 0.16); color: #c4b5fd; border: 1px solid rgba(167, 139, 250, 0.35); }
+
+    .info-section {
+      background: rgba(255, 255, 255, 0.042);
+      border: 1px solid rgba(148, 209, 255, 0.12);
+      border-radius: 14px;
+      padding: 10px 12px;
+      margin-bottom: 10px;
+    }
+    .info-section h3 {
+      margin: 0 0 6px;
+      font-size: 11px;
+      font-weight: 800;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      color: #7dd3fc;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .info-section p, .info-section li {
+      margin: 0;
+      font-size: 12.6px;
+      line-height: 1.5;
+      color: #e4eef9;
+    }
+    .info-section ul {
+      margin: 0;
+      padding-left: 16px;
+    }
+    .info-section li + li { margin-top: 4px; }
+
+    .kv-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 7px;
+      margin-top: 6px;
+    }
+    .kv-box {
+      background: rgba(0,0,0,0.24);
+      border-radius: 10px;
+      padding: 7px 9px;
+      border: 1px solid rgba(255,255,255,0.06);
+    }
+    .kv-box span { display: block; font-size: 10px; color: var(--text-dim); font-weight: 600; margin-bottom: 2px; }
+    .kv-box strong { font-size: 12px; color: #f1f7ff; font-weight: 700; }
+
+    .eq-item {
+      background: rgba(0, 0, 0, 0.28);
+      border-left: 3px solid var(--accent-teal);
+      border-radius: 8px;
+      padding: 7px 10px;
+      margin-top: 6px;
+      font-size: 12px;
+      line-height: 1.42;
+    }
+    .eq-item.non-enz { border-left-color: var(--accent-amber); }
+    .eq-enzyme {
+      display: inline-block;
+      font-size: 10.5px;
+      font-weight: 700;
+      color: #fcd34d;
+      margin-bottom: 2px;
+    }
+    .eq-reaction {
+      color: #f0f9ff;
+      font-weight: 600;
+    }
+
+    .dse-tip {
+      background: linear-gradient(135deg, rgba(251, 191, 36, 0.13), rgba(244, 63, 94, 0.10));
+      border: 1px solid rgba(251, 191, 36, 0.34);
+      border-radius: 14px;
+      padding: 10px 12px;
+      margin-bottom: 6px;
+    }
+    .dse-tip h3 {
+      margin: 0 0 4px;
+      font-size: 11px;
+      font-weight: 800;
+      letter-spacing: 0.05em;
+      text-transform: uppercase;
+      color: #fcd34d;
+    }
+    .dse-tip p {
+      margin: 0;
+      font-size: 12.2px;
+      line-height: 1.48;
+      color: #fff6dc;
+    }
+
+    /* EXPERIMENT CONTROLS */
+    .ctrl-group {
+      margin-bottom: 13px;
+    }
+    .ctrl-label {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 12px;
+      font-weight: 700;
+      margin-bottom: 6px;
+      color: #e6f1fc;
+    }
+    .ctrl-label span.mono {
+      font-family: 'JetBrains Mono', monospace;
+      color: var(--accent-teal);
+    }
+    .meal-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 6px;
+    }
+    .meal-btn {
+      appearance: none;
+      border: 1px solid var(--border);
+      background: rgba(255,255,255,0.05);
+      color: var(--text);
+      font-family: inherit;
+      font-size: 12px;
+      font-weight: 700;
+      padding: 10px 8px;
+      border-radius: 12px;
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 3px;
+      transition: all 0.18s ease;
+    }
+    .meal-btn small { font-size: 10px; color: var(--text-dim); font-weight: 500; }
+    .meal-btn.active {
+      background: rgba(45, 212, 191, 0.2);
+      border-color: var(--accent-teal);
+      color: #ffffff;
+      box-shadow: 0 0 14px rgba(45, 212, 191, 0.22);
+    }
+    input[type="range"] {
+      width: 100%;
+      accent-color: #2dd4bf;
+      cursor: pointer;
+      height: 6px;
+    }
+    .toggle-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 9px 11px;
+      border-radius: 12px;
+      background: rgba(255,255,255,0.045);
+      border: 1px solid rgba(148,209,255,0.14);
+      margin-bottom: 8px;
+    }
+    .toggle-row strong { display: block; font-size: 12.2px; }
+    .toggle-row small { display: block; font-size: 10.8px; color: var(--text-dim); }
+    .switch-btn {
+      appearance: none;
+      border: 1px solid var(--border);
+      background: rgba(15, 23, 42, 0.85);
+      color: var(--text-dim);
+      font-family: inherit;
+      font-size: 11.5px;
+      font-weight: 800;
+      padding: 6px 12px;
+      min-width: 72px;
+      min-height: 36px;
+      border-radius: 999px;
+      cursor: pointer;
+      transition: all 0.18s ease;
+    }
+    .switch-btn.on {
+      background: rgba(52, 211, 153, 0.22);
+      border-color: #34d399;
+      color: #a7f3d0;
+    }
+    .switch-btn.blocked {
+      background: rgba(244, 63, 94, 0.24);
+      border-color: #fb7185;
+      color: #fecdd3;
+    }
+    .readout-box {
+      border-radius: 12px;
+      padding: 10px 12px;
+      background: rgba(0,0,0,0.28);
+      border: 1px solid rgba(94, 234, 212, 0.24);
+      font-size: 12px;
+      line-height: 1.48;
+      color: #d8eefc;
+    }
+
+    /* QUIZ / MISSION MODE */
+    .quiz-meta {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 11.5px;
+      font-weight: 700;
+      margin-bottom: 10px;
+      color: var(--accent-teal);
+    }
+    .quiz-progress-track {
+      height: 6px;
+      border-radius: 999px;
+      background: rgba(255,255,255,0.1);
+      overflow: hidden;
+      margin-bottom: 12px;
+    }
+    .quiz-progress-fill {
+      height: 100%;
+      border-radius: 999px;
+      background: linear-gradient(90deg, #38bdf8, #2dd4bf);
+      transition: width 0.3s ease;
+    }
+    .quiz-q {
+      font-size: 13.8px;
+      font-weight: 700;
+      line-height: 1.48;
+      margin: 0 0 12px;
+      color: #f4f9ff;
+    }
+    .quiz-opt {
+      width: 100%;
+      text-align: left;
+      appearance: none;
+      border: 1px solid rgba(148, 209, 255, 0.2);
+      background: rgba(255,255,255,0.05);
+      color: var(--text);
+      font-family: inherit;
+      font-size: 12.6px;
+      font-weight: 500;
+      line-height: 1.4;
+      padding: 10px 12px;
+      border-radius: 12px;
+      cursor: pointer;
+      margin-bottom: 7px;
+      display: flex;
+      align-items: flex-start;
+      gap: 9px;
+      min-height: 44px;
+      transition: all 0.16s ease;
+    }
+    .quiz-opt:hover:not(:disabled) {
+      border-color: var(--accent);
+      background: rgba(56, 189, 248, 0.12);
+    }
+    .quiz-opt .opt-key {
+      width: 22px;
+      height: 22px;
+      border-radius: 7px;
+      background: rgba(255,255,255,0.1);
+      display: grid;
+      place-items: center;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 11px;
+      font-weight: 700;
+      flex-shrink: 0;
+    }
+    .quiz-opt.correct {
+      border-color: #34d399;
+      background: rgba(52, 211, 153, 0.2);
+      color: #ecfdf5;
+    }
+    .quiz-opt.wrong {
+      border-color: #fb7185;
+      background: rgba(244, 63, 94, 0.2);
+      color: #fff1f2;
+    }
+    .quiz-feedback {
+      border-radius: 12px;
+      padding: 10px 12px;
+      margin-top: 8px;
+      font-size: 12.2px;
+      line-height: 1.48;
+      border: 1px solid rgba(52, 211, 153, 0.35);
+      background: rgba(52, 211, 153, 0.1);
+    }
+    .quiz-feedback.bad {
+      border-color: rgba(251, 113, 133, 0.4);
+      background: rgba(244, 63, 94, 0.1);
+    }
+    .primary-btn {
+      width: 100%;
+      margin-top: 10px;
+      appearance: none;
+      border: 0;
+      height: 44px;
+      border-radius: 12px;
+      font-family: inherit;
+      font-size: 13px;
+      font-weight: 800;
+      color: #04131d;
+      background: linear-gradient(135deg, #38bdf8, #2dd4bf);
+      cursor: pointer;
+      box-shadow: 0 6px 18px rgba(45, 212, 191, 0.28);
+      transition: transform 0.12s ease;
+    }
+    .primary-btn:active { transform: scale(0.98); }
+
+    /* BOTTOM NAVIGATION & ORGAN SCRUBBER */
+    #bottom-dock {
+      position: fixed;
+      left: calc(12px + var(--safe-left));
+      right: calc(12px + var(--safe-right));
+      bottom: calc(10px + var(--safe-bottom));
+      z-index: 20;
+      border-radius: 20px;
+      padding: 8px 12px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    .dock-controls {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      flex-shrink: 0;
+    }
+    .dock-btn {
+      appearance: none;
+      border: 1px solid rgba(148, 209, 255, 0.18);
+      background: rgba(255,255,255,0.06);
+      color: var(--text);
+      font-family: inherit;
+      font-size: 12px;
+      font-weight: 700;
+      height: 44px;
+      min-width: 44px;
+      padding: 0 10px;
+      border-radius: 13px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 5px;
+      transition: all 0.16s ease;
+    }
+    .dock-btn:hover { background: rgba(255,255,255,0.12); border-color: var(--border-strong); }
+    .dock-btn.play {
+      background: linear-gradient(135deg, #38bdf8, #2dd4bf);
+      color: #04131d;
+      border-color: transparent;
+      min-width: 52px;
+      font-weight: 800;
+    }
+    .dock-btn.speed {
+      font-family: 'JetBrains Mono', monospace;
+      min-width: 54px;
+      color: #fcd34d;
+    }
+
+    .track-wrap {
+      flex: 1;
+      min-width: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+    .station-pills {
+      display: grid;
+      grid-template-columns: repeat(7, minmax(0, 1fr));
+      gap: 4px;
+    }
+    .st-pill {
+      appearance: none;
+      border: 1px solid rgba(148, 209, 255, 0.14);
+      background: rgba(255,255,255,0.045);
+      color: var(--text-dim);
+      font-family: inherit;
+      font-size: 10.6px;
+      font-weight: 700;
+      height: 30px;
+      border-radius: 9px;
+      padding: 0 4px;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 4px;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      transition: all 0.18s ease;
+    }
+    .st-pill .st-dot {
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      flex-shrink: 0;
+    }
+    .st-pill:hover { color: var(--text); background: rgba(255,255,255,0.1); }
+    .st-pill.active {
+      color: #ffffff;
+      border-color: var(--ph-color);
+      background: rgba(255,255,255,0.13);
+      box-shadow: 0 0 12px rgba(56, 189, 248, 0.2);
+    }
+    .scrubber-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    #journey-slider {
+      flex: 1;
+      height: 6px;
+      accent-color: #2dd4bf;
+    }
+    #depth-pct {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 10.5px;
+      color: var(--text-dim);
+      min-width: 34px;
+      text-align: right;
+    }
+
+    /* 3D OVERVIEW PIN LABELS */
+    #labels-layer {
+      position: fixed;
+      inset: 0;
+      z-index: 8;
+      pointer-events: none;
+      overflow: hidden;
+    }
+    .map-pin {
+      position: absolute;
+      transform: translate(-50%, -100%);
+      pointer-events: auto;
+      cursor: pointer;
+      padding: 4px 9px;
+      border-radius: 999px;
+      background: rgba(6, 14, 28, 0.84);
+      border: 1px solid rgba(148, 209, 255, 0.35);
+      color: #f0f9ff;
+      font-size: 11px;
+      font-weight: 700;
+      white-space: nowrap;
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      box-shadow: 0 6px 16px rgba(0,0,0,0.42);
+      transition: background 0.16s ease, border-color 0.16s ease, transform 0.16s ease;
+    }
+    .map-pin:hover, .map-pin.active {
+      background: rgba(14, 165, 233, 0.9);
+      border-color: #fff;
+      color: #fff;
+    }
+    .map-pin.accessory {
+      border-style: dashed;
+      border-color: rgba(52, 211, 153, 0.65);
+      color: #bbf7d0;
+      font-size: 10.2px;
+      padding: 3px 8px;
+    }
+    .map-pin .pin-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+    }
+
+    /* Hint strip */
+    #hint-chip {
+      position: fixed;
+      bottom: calc(92px + var(--safe-bottom));
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 12;
+      font-size: 11px;
+      font-weight: 600;
+      color: rgba(214, 232, 250, 0.78);
+      background: rgba(6, 13, 24, 0.6);
+      border: 1px solid rgba(148, 209, 255, 0.14);
+      padding: 5px 12px;
+      border-radius: 999px;
+      pointer-events: none;
+      white-space: nowrap;
+    }
+
+    /* RESPONSIVE (iPad portrait & phones) */
+    @media (max-width: 1024px) {
+      #side-panel { width: 320px; }
+      #telemetry-strip { width: 192px; }
+      .brand-text span { display: none; }
+      .st-pill { font-size: 10px; }
+    }
+    @media (max-width: 820px) {
+      #top-bar { flex-wrap: wrap; gap: 6px; }
+      .brand-chip { padding: 5px 10px 5px 7px; min-height: 40px; }
+      .brand-text h1 { font-size: 12px; }
+      .top-center { order: 3; width: 100%; justify-content: center; }
+      .seg-btn { flex: 1; justify-content: center; height: 36px; font-size: 11.5px; }
+      #telemetry-strip { top: calc(108px + var(--safe-top)); width: 158px; }
+      .legend-card { display: none; }
+      #side-panel {
+        top: auto;
+        left: calc(10px + var(--safe-left));
+        right: calc(10px + var(--safe-right));
+        bottom: calc(114px + var(--safe-bottom));
+        width: auto;
+        height: 46vh;
+      }
+      #side-panel.collapsed { transform: translateY(calc(100% + 140px)); }
+      #bottom-dock { flex-wrap: wrap; padding: 7px 9px; gap: 6px; }
+      .dock-controls { width: 100%; justify-content: space-between; }
+      .station-pills { overflow-x: auto; display: flex; }
+      .st-pill { flex: 0 0 auto; padding: 0 8px; }
+      #hint-chip { display: none; }
+    }
+  </style>
+</head>
+<body>
+  <div id="canvas-wrap"></div>
+  <div id="labels-layer"></div>
+
+  <!-- Submarine Cockpit Subtle Reticle -->
+  <div id="cockpit-overlay">
+    <div class="cockpit-corner tl"></div>
+    <div class="cockpit-corner bl"></div>
+    <div class="cockpit-reticle"></div>
+  </div>
+
+  <!-- Top HUD Bar -->
+  <header id="top-bar">
+    <div class="brand-chip glass">
+      <div class="brand-icon" aria-hidden="true">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#081421" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M2 13c2-3 5-5 10-5 5.5 0 9 2.5 10 5-1 2.5-4.5 5-10 5-5 0-8-2-10-5Z"/>
+          <circle cx="15" cy="13" r="2" fill="#0ea5e9" stroke="#081421"/>
+          <path d="M12 8V5h3"/>
+          <path d="M2 10v6"/>
+        </svg>
+      </div>
+      <div class="brand-text">
+        <h1 id="ui-title">Digestive Tract Submarine</h1>
+        <span id="ui-subtitle">HKDSE Biology · 3D Explorer</span>
+      </div>
+    </div>
+
+    <div class="top-center glass" role="tablist" aria-label="Camera View">
+      <button class="seg-btn active" data-cam="inside" id="cam-inside">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="3"/></svg>
+        <span data-i18n="camInside">Inside</span>
+      </button>
+      <button class="seg-btn" data-cam="chase" id="cam-chase">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M4 12c2-4 6-6 10-6 4 0 6 3 6 6s-2 6-6 6c-4 0-8-2-10-6Z"/><circle cx="14" cy="12" r="2"/></svg>
+        <span data-i18n="camChase">Sub Cam</span>
+      </button>
+      <button class="seg-btn" data-cam="overview" id="cam-overview">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M3 6l6-3 6 3 6-3v15l-6 3-6-3-6 3V6Z"/><path d="M9 3v15M15 6v15"/></svg>
+        <span data-i18n="camOverview">X-Ray Map</span>
+      </button>
+    </div>
+
+    <div class="top-actions">
+      <button class="icon-pill" id="btn-sound" title="Toggle Sound">
+        <svg id="icon-sound-on" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/></svg>
+        <svg id="icon-sound-off" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" style="display:none"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><line x1="23" y1="9" x2="17" y2="15"/><line x1="17" y1="9" x2="23" y2="15"/></svg>
+      </button>
+      <button class="icon-pill" id="btn-lang">繁中</button>
+      <button class="icon-pill active" id="btn-panel">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><rect x="3" y="4" width="18" height="16" rx="2"/><line x1="15" y1="4" x2="15" y2="20"/></svg>
+        <span data-i18n="infoToggle">Info</span>
+      </button>
+    </div>
+  </header>
+
+  <!-- Left Live Telemetry & Legend -->
+  <aside id="telemetry-strip">
+    <div class="tele-card glass">
+      <div class="tele-row">
+        <span data-i18n="envPh">Lumen pH</span>
+        <span id="tele-temp">37 °C</span>
+      </div>
+      <div class="tele-value" id="tele-ph">7.0</div>
+      <div class="ph-bar">
+        <div class="ph-marker" id="ph-marker" style="left:50%"></div>
+      </div>
+      <div class="ph-scale-labels">
+        <span>0</span><span>7</span><span>14</span>
+      </div>
+      <div class="tele-status" id="tele-ph-label">Neutral</div>
+    </div>
+
+    <div class="legend-card glass" id="legend-card">
+      <div class="legend-title" id="legend-toggle">
+        <span data-i18n="legendTitle">3D Molecules & Fluids</span>
+        <span>▾</span>
+      </div>
+      <div class="legend-grid" id="legend-grid"></div>
+    </div>
+  </aside>
+
+  <!-- Station Arrival Banner -->
+  <div id="station-banner" class="glass">
+    <div class="badge-num" id="banner-num">1</div>
+    <div>
+      <strong id="banner-title">Mouth</strong><br/>
+      <small id="banner-sub">pH 6.8–7.4 · Saliva</small>
+    </div>
+  </div>
+
+  <!-- Right Sidebar Panel -->
+  <aside id="side-panel" class="glass">
+    <div class="panel-tabs">
+      <button class="tab-btn active" data-tab="explore" id="tab-explore">
+        <span data-i18n="tabExplore">Explore</span>
+      </button>
+      <button class="tab-btn" data-tab="experiment" id="tab-experiment">
+        <span data-i18n="tabLab">Lab</span>
+      </button>
+      <button class="tab-btn" data-tab="quiz" id="tab-quiz">
+        <span data-i18n="tabQuiz">Quiz</span>
+      </button>
+    </div>
+    <div class="panel-body" id="panel-body"></div>
+  </aside>
+
+  <div id="hint-chip" data-i18n="hintChip">Drag to look around · Space to pause · Keys 1–7 jump organs</div>
+
+  <!-- Bottom Navigation Dock -->
+  <nav id="bottom-dock" class="glass">
+    <div class="dock-controls">
+      <button class="dock-btn" id="btn-prev" title="Previous Organ" aria-label="Previous Organ">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><polyline points="15 18 9 12 15 6"/></svg>
+      </button>
+      <button class="dock-btn" id="btn-rev" title="Reverse" aria-label="Reverse">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><polygon points="19 20 9 12 19 4 19 20"/><rect x="5" y="4" width="2.5" height="16"/></svg>
+      </button>
+      <button class="dock-btn play" id="btn-play" title="Play / Pause Auto-Cruise" aria-label="Play or Pause">
+        <svg id="icon-play" width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><polygon points="6 4 20 12 6 20 6 4"/></svg>
+        <svg id="icon-pause" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" style="display:none"><rect x="6" y="4" width="4" height="16"/><rect x="14" y="4" width="4" height="16"/></svg>
+      </button>
+      <button class="dock-btn" id="btn-fwd" title="Drive Forward" aria-label="Drive Forward">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><polygon points="5 4 15 12 5 20 5 4"/><rect x="16.5" y="4" width="2.5" height="16"/></svg>
+      </button>
+      <button class="dock-btn" id="btn-next" title="Next Organ" aria-label="Next Organ">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><polyline points="9 18 15 12 9 6"/></svg>
+      </button>
+      <button class="dock-btn speed" id="btn-speed">1.0x</button>
+    </div>
+
+    <div class="track-wrap">
+      <div class="station-pills" id="station-pills"></div>
+      <div class="scrubber-row">
+        <input type="range" id="journey-slider" min="0" max="1000" value="18" aria-label="Digestive tract progress" />
+        <span id="depth-pct">2%</span>
+      </div>
+    </div>
+  </nav>
+
+  <script type="module">
+    import * as THREE from 'three';
+    import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+
+    // =========================================================================
+    // 1. BILINGUAL HKDSE BIOLOGY CURRICULUM DATA (EN / 繁體中文)
+    // =========================================================================
+    const UI_TEXT = {
+      en: {
+        title: 'Digestive Tract Submarine',
+        subtitle: 'HKDSE Biology · 3D Explorer',
+        camInside: 'Inside',
+        camChase: 'Sub Cam',
+        camOverview: 'X-Ray Map',
+        infoToggle: 'Info',
+        envPh: 'Lumen pH',
+        legendTitle: '3D Molecules & Fluids',
+        tabExplore: 'Explore',
+        tabLab: 'Lab',
+        tabQuiz: 'Quiz',
+        hintChip: 'Drag to look around · Space to pause · Keys 1–7 jump organs',
+        secConditions: 'Environment & Secretions',
+        secJuice: 'Juice / Source',
+        secDigestion: 'Digestion & Reactions',
+        secPhysical: 'Mechanical / Key Processes',
+        secDse: 'HKDSE Exam Focus & Misconceptions',
+        lblTemp: 'Temperature',
+        lblPhRange: 'pH Range',
+        lblTransit: 'Main Role',
+        lblNoEnzyme: 'NO digestive enzymes secreted here',
+        lblLabIntro: 'Adjust biological conditions and watch the 3D submarine environment react in real time.',
+        lblMeal: 'Meal Composition',
+        lblBile: 'Bile Duct (Gall Bladder → Duodenum)',
+        lblBileSub: 'Test lipid emulsification effect',
+        lblAcid: 'Stomach HCl Secretion',
+        lblAcidSub: 'Changes gastric pH & pepsin activity',
+        lblPeristalsis: 'Peristalsis & Wave Speed',
+        lblOpen: 'OPEN',
+        lblBlocked: 'BLOCKED',
+        lblLabReadout: 'Live Physiological Effect',
+        lblQuizScore: 'Score',
+        lblQuizStreak: 'Streak',
+        lblQuizNext: 'Next Question',
+        lblQuizFinish: 'See Mission Report',
+        lblQuizRestart: 'Restart Mission',
+        lblQuizDoneTitle: 'Submarine Mission Complete!',
+        lblQuizDoneGood: 'Excellent mastery of HKDSE digestion, juices, and organ conditions!',
+        lblQuizDoneMid: 'Solid voyage! Review the misconceptions highlighted inside each organ.',
+        lblCorrect: 'Correct!',
+        lblWrong: 'Not quite — check the marking point:',
+        lblJumpOrgan: 'Auto-piloted to:',
+        neutral: 'Neutral',
+        slightlyAcidic: 'Slightly Acidic',
+        stronglyAcidic: 'Strongly Acidic',
+        slightlyAlkaline: 'Slightly Alkaline',
+        alkaline: 'Alkaline',
+        langSwitch: '繁中',
+        liver: 'Liver',
+        gallBladder: 'Gall Bladder',
+        pancreas: 'Pancreas',
+      },
+      zh: {
+        title: '消化道潛艇探險',
+        subtitle: 'HKDSE 生物科 · 3D 互動模擬',
+        camInside: '艇內視角',
+        camChase: '跟隨潛艇',
+        camOverview: '透視總覽',
+        infoToggle: '資料',
+        envPh: '管腔 pH 值',
+        legendTitle: '3D 分子與消化液',
+        tabExplore: '探索',
+        tabLab: '實驗',
+        tabQuiz: '測驗',
+        hintChip: '拖曳環視四周 · 空白鍵暫停 · 按 1–7 跳至器官',
+        secConditions: '環境條件與分泌物',
+        secJuice: '消化液 / 分泌來源',
+        secDigestion: '消化作用與酶促反應',
+        secPhysical: '物理性消化 / 主要過程',
+        secDse: 'HKDSE 考試重點與常見迷思',
+        lblTemp: '溫度',
+        lblPhRange: 'pH 範圍',
+        lblTransit: '主要功能',
+        lblNoEnzyme: '此處不會分泌消化酶',
+        lblLabIntro: '調整生理條件，即時觀察潛艇周圍 3D 消化道與食物分子的變化。',
+        lblMeal: '膳食成分',
+        lblBile: '膽管（膽囊 → 十二指腸）',
+        lblBileSub: '觀察乳化作用對脂質消化的影響',
+        lblAcid: '胃鹽酸 (HCl) 分泌',
+        lblAcidSub: '影響胃內 pH 及胃蛋白酶活性',
+        lblPeristalsis: '蠕動波速度',
+        lblOpen: '暢通',
+        lblBlocked: '阻塞',
+        lblLabReadout: '即時生理效應',
+        lblQuizScore: '分數',
+        lblQuizStreak: '連對',
+        lblQuizNext: '下一題',
+        lblQuizFinish: '查看任務報告',
+        lblQuizRestart: '重新挑戰',
+        lblQuizDoneTitle: '潛艇任務完成！',
+        lblQuizDoneGood: '非常出色！你已熟練掌握 HKDSE 消化系統、消化液及各器官環境條件！',
+        lblQuizDoneMid: '表現不錯！可返回各器官查看「考試重點與常見迷思」再作鞏固。',
+        lblCorrect: '答對了！',
+        lblWrong: '再想想——參考評分要點：',
+        lblJumpOrgan: '已自動導航至：',
+        neutral: '中性',
+        slightlyAcidic: '弱酸性',
+        stronglyAcidic: '強酸性',
+        slightlyAlkaline: '弱鹼性',
+        alkaline: '鹼性',
+        langSwitch: 'EN',
+        liver: '肝臟',
+        gallBladder: '膽囊',
+        pancreas: '胰臟',
+      }
+    };
+
+    const MEALS = [
+      { id: 'balanced', en: 'Balanced Meal', zh: '均衡膳食', subEn: 'All nutrients', subZh: '含各類養分' },
+      { id: 'starch',   en: 'Bread & Rice',  zh: '麵包與米飯', subEn: 'Starch rich', subZh: '高澱粉' },
+      { id: 'protein',  en: 'Meat & Egg',    zh: '肉類與雞蛋', subEn: 'Protein rich', subZh: '高蛋白質' },
+      { id: 'lipid',    en: 'Butter & Oil',  zh: '牛油與食油', subEn: 'Lipid rich', subZh: '高脂質' },
+    ];
+
+    const LEGEND_ITEMS = [
+      { color: '#fbbf24', en: 'Starch / Lipid', zh: '澱粉 / 脂質' },
+      { color: '#38bdf8', en: 'Glucose / H₂O', zh: '葡萄糖 / 水分' },
+      { color: '#e879f9', en: 'Protein / Peptide', zh: '蛋白質 / 多肽' },
+      { color: '#2dd4bf', en: 'Enzyme', zh: '消化酶' },
+      { color: '#34d399', en: 'Bile (no enz.)', zh: '膽汁（無酶）' },
+      { color: '#a3e635', en: 'HCl Acid', zh: '鹽酸 HCl' },
+    ];
+
+    // 7 HKDSE Digestive Tract Stations along spline progress t ∈ [0, 1]
+    const STATIONS = [
+      {
+        id: 'mouth',
+        num: 1,
+        tStart: 0.00,
+        tEnd: 0.11,
+        tFocus: 0.045,
+        name: { en: 'Mouth (Buccal Cavity)', zh: '口腔' },
+        short: { en: 'Mouth', zh: '口腔' },
+        ph: 7.0,
+        phRange: '6.8 – 7.4',
+        phColor: '#34d399',
+        fogColor: 0x3b1823,
+        wallColor: 0xe68b99,
+        lightColor: 0xffd7c8,
+        ambientInt: 0.9,
+        fogDensity: 0.040,
+        role: { en: 'Ingestion & Initial Digestion', zh: '攝食與初步消化' },
+        tags: ['mech', 'chem'],
+        juice: {
+          en: 'Saliva (from 3 pairs of salivary glands): contains salivary amylase, mucin (mucus), water & mineral salts.',
+          zh: '唾液（由三對唾腺分泌）：含唾液澱粉酶、黏液素、水及礦物質。'
+        },
+        physical: [
+          { en: 'Teeth chew food (mastication) to cut & grind it into smaller pieces, increasing surface area for enzyme action.', zh: '牙齒咀嚼食物，將食物磨碎，增加表面積以加速酶的作用。' },
+          { en: 'Tongue mixes food with saliva and rolls it into a moist bolus for swallowing.', zh: '舌頭將食物與唾液混和，捲成濕潤的食團以便吞嚥。' },
+          { en: 'Mucin lubricates the bolus so it slides smoothly down the oesophagus.', zh: '黏液潤滑食團，使其順暢滑入食道。' }
+        ],
+        reactions: [
+          {
+            enzyme: { en: 'Salivary Amylase (Optimum pH ≈ 7.0)', zh: '唾液澱粉酶（最適 pH ≈ 7.0）' },
+            eq: { en: 'Starch → Maltose', zh: '澱粉 → 麥芽糖' },
+            nonEnz: false
+          }
+        ],
+        dse: {
+          en: 'Salivary amylase only breaks starch into MALTOSE (a disaccharide), NOT glucose yet! Once swallowed into the acidic stomach (pH 1.5–2.0), salivary amylase is denatured and stops working.',
+          zh: '唾液澱粉酶只能把澱粉分解成「麥芽糖」（雙糖），尚未變成葡萄糖！食團進入強酸性的胃（pH 1.5–2.0）後，唾液澱粉酶會變性並停止運作。'
+        }
+      },
+      {
+        id: 'oesophagus',
+        num: 2,
+        tStart: 0.11,
+        tEnd: 0.23,
+        tFocus: 0.17,
+        name: { en: 'Oesophagus', zh: '食道' },
+        short: { en: 'Oesoph.', zh: '食道' },
+        ph: 6.8,
+        phRange: '6.5 – 7.0',
+        phColor: '#38bdf8',
+        fogColor: 0x2c162b,
+        wallColor: 0xc97b8e,
+        lightColor: 0xe6d4ff,
+        ambientInt: 0.85,
+        fogDensity: 0.044,
+        role: { en: 'Transport via Peristalsis', zh: '藉蠕動運送食團' },
+        tags: ['mech', 'noenz'],
+        juice: {
+          en: 'Mucus secreted by goblet cells in the lining. NO digestive enzymes are produced here.',
+          zh: '食道壁細胞分泌黏液作潤滑之用。此處不會分泌任何消化酶。'
+        },
+        physical: [
+          { en: 'Peristalsis: antagonistic wave-like contraction of circular and longitudinal muscles pushes the bolus downward.', zh: '蠕動（Peristalsis）：環肌與縱肌作拮抗性波狀收縮，將食團推向胃部。' },
+          { en: 'Behind the bolus: circular muscles contract, longitudinal muscles relax (lumen narrows).', zh: '食團後方：環肌收縮、縱肌舒張（管腔收窄）。' },
+          { en: 'Ahead of the bolus: circular muscles relax, longitudinal muscles contract (lumen widens).', zh: '食團前方：環肌舒張、縱肌收縮（管腔擴闊）。' }
+        ],
+        reactions: [
+          {
+            enzyme: { en: 'No New Enzyme Secreted', zh: '沒有分泌新酶' },
+            eq: { en: 'Salivary amylase inside the bolus may still briefly digest starch until stomach acid penetrates.', zh: '食團內殘留的唾液澱粉酶仍會短暫分解澱粉，直至胃酸滲入。' },
+            nonEnz: true
+          }
+        ],
+        dse: {
+          en: 'Peristalsis does NOT rely solely on gravity — humans can swallow food even upside down! Also note that the epiglottis covers the trachea opening during swallowing.',
+          zh: '蠕動並不單靠地心吸力——即使倒立也能吞嚥食物！吞嚥時會厭會蓋住氣管開口，防止食物誤入氣管。'
+        }
+      },
+      {
+        id: 'stomach',
+        num: 3,
+        tStart: 0.23,
+        tEnd: 0.39,
+        tFocus: 0.31,
+        name: { en: 'Stomach', zh: '胃' },
+        short: { en: 'Stomach', zh: '胃' },
+        ph: 1.8,
+        phRange: '1.5 – 2.0',
+        phColor: '#ef4444',
+        fogColor: 0x351a0f,
+        wallColor: 0xb84c4c,
+        lightColor: 0xffd088,
+        ambientInt: 0.92,
+        fogDensity: 0.036,
+        role: { en: 'Churning & Protein Digestion', zh: '攪動及初步消化蛋白質' },
+        tags: ['mech', 'chem'],
+        juice: {
+          en: 'Gastric juice (from gastric glands in stomach wall): hydrochloric acid (HCl), pepsin, and mucus.',
+          zh: '胃液（由胃壁的胃腺分泌）：含鹽酸 (HCl)、胃蛋白酶（Pepsin）及黏液。'
+        },
+        physical: [
+          { en: 'Thick muscular walls churn food with gastric juice into semi-liquid acidic chyme.', zh: '厚實的肌肉壁劇烈攪動食物並與胃液混和，形成酸性食糜。' },
+          { en: 'Folds called rugae allow the stomach to expand when storing a meal.', zh: '胃壁皺襞（rugae）讓胃在盛載食物時能夠擴張。' },
+          { en: 'Cardiac & pyloric sphincters control food entry and slow release into the duodenum.', zh: '賁門及幽門括約肌控制食物進出，分批將食糜送入十二指腸。' }
+        ],
+        reactions: [
+          {
+            enzyme: { en: 'Pepsin (Optimum pH ≈ 1.8–2.0)', zh: '胃蛋白酶（最適 pH ≈ 1.8–2.0）' },
+            eq: { en: 'Proteins → Polypeptides / Peptides', zh: '蛋白質 → 多肽 / 肽' },
+            nonEnz: false
+          },
+          {
+            enzyme: { en: 'Hydrochloric Acid (HCl — NOT an enzyme!)', zh: '鹽酸（HCl — 並非酶！）' },
+            eq: { en: 'Provides acidic medium for pepsin · activates pepsinogen · kills most bacteria · denatures salivary amylase', zh: '提供最適酸性環境予胃蛋白酶 · 激活胃蛋白酶原 · 殺滅大部分細菌 · 使唾液澱粉酶變性' },
+            nonEnz: true
+          }
+        ],
+        dse: {
+          en: 'Mucus forms a protective barrier stopping HCl & pepsin from digesting the stomach wall itself (prevents gastric ulcers). Remember: HCl does NOT chemically hydrolyse protein on its own like an enzyme!',
+          zh: '黏液在胃壁形成保護層，防止鹽酸及胃蛋白酶消化胃壁自身（免致胃潰瘍）。緊記：鹽酸本身不是消化酶！'
+        }
+      },
+      {
+        id: 'duodenum',
+        num: 4,
+        tStart: 0.39,
+        tEnd: 0.54,
+        tFocus: 0.465,
+        name: { en: 'Duodenum', zh: '十二指腸' },
+        short: { en: 'Duodenum', zh: '十二指腸' },
+        ph: 8.1,
+        phRange: '7.8 – 8.4',
+        phColor: '#2dd4bf',
+        fogColor: 0x0f2f2b,
+        wallColor: 0xc9946b,
+        lightColor: 0xa7f3d0,
+        ambientInt: 0.95,
+        fogDensity: 0.036,
+        role: { en: 'Neutralization, Emulsification & Digestion', zh: '中和胃酸、乳化脂質與全面化學消化' },
+        tags: ['mech', 'chem'],
+        juice: {
+          en: 'Bile (made in LIVER, stored in gall bladder) + Pancreatic juice (from pancreas via pancreatic duct).',
+          zh: '膽汁（於肝臟製造、貯存於膽囊）＋ 胰液（經胰管由胰臟分泌）。'
+        },
+        physical: [
+          { en: 'Bile salts physically EMULSIFY large lipid droplets into tiny droplets, massively increasing surface area for lipase.', zh: '膽鹽進行物理性「乳化作用」，將大脂肪滴分散成微小油滴，大大增加表面積讓脂肪酶作用。' },
+          { en: 'Sodium hydrogencarbonate (NaHCO₃) neutralizes acidic chyme from the stomach to protect the wall and create alkaline pH.', zh: '碳酸氫鈉 (NaHCO₃) 中和來自胃的酸性食糜，保護腸壁並營造弱鹼性環境。' }
+        ],
+        reactions: [
+          {
+            enzyme: { en: 'Bile (NO ENZYMES! Physical action)', zh: '膽汁（不含消化酶！物理作用）' },
+            eq: { en: 'Large lipid globules → Tiny lipid droplets (emulsification)', zh: '大油滴 → 微小油滴（乳化作用）' },
+            nonEnz: true
+          },
+          {
+            enzyme: { en: 'Pancreatic Amylase (pH ≈ 8.0)', zh: '胰澱粉酶（最適 pH ≈ 8.0）' },
+            eq: { en: 'Starch → Maltose', zh: '澱粉 → 麥芽糖' },
+            nonEnz: false
+          },
+          {
+            enzyme: { en: 'Pancreatic Protease / Trypsin', zh: '胰蛋白酶' },
+            eq: { en: 'Proteins / Polypeptides → Peptides / Amino acids', zh: '蛋白質 / 多肽 → 肽 / 氨基酸' },
+            nonEnz: false
+          },
+          {
+            enzyme: { en: 'Pancreatic Lipase', zh: '胰脂肪酶' },
+            eq: { en: 'Lipids → Fatty acids + Glycerol', zh: '脂質 → 脂肪酸 + 甘油' },
+            nonEnz: false
+          }
+        ],
+        dse: {
+          en: 'Two classic HKDSE traps: (1) Bile is PRODUCED in the liver, only STORED in the gall bladder. (2) Emulsification by bile is PHYSICAL digestion — bile contains NO enzymes!',
+          zh: 'HKDSE 兩大經典陷阱：(1) 膽汁在「肝臟」製造，膽囊只是「貯存」膽汁。(2) 膽汁乳化脂質屬於物理性消化，膽汁並不含任何消化酶！'
+        }
+      },
+      {
+        id: 'ileum',
+        num: 5,
+        tStart: 0.54,
+        tEnd: 0.74,
+        tFocus: 0.64,
+        name: { en: 'Jejunum & Ileum (Small Intestine)', zh: '空腸及迴腸（小腸）' },
+        short: { en: 'Ileum', zh: '迴腸' },
+        ph: 7.7,
+        phRange: '7.5 – 8.0',
+        phColor: '#38bdf8',
+        fogColor: 0x301b24,
+        wallColor: 0xde828a,
+        lightColor: 0xffe4e6,
+        ambientInt: 0.98,
+        fogDensity: 0.038,
+        role: { en: 'Final Digestion & Nutrient Absorption', zh: '完成消化與吸收養分' },
+        tags: ['chem', 'abs'],
+        juice: {
+          en: 'Intestinal juice (from glands in small intestine wall) + membrane-bound enzymes on epithelial cells of villi.',
+          zh: '腸液（由小腸壁腸腺分泌）＋ 絨毛上皮細胞膜上的消化酶。'
+        },
+        physical: [
+          { en: 'Adaptive features of villi: finger-like projections & microvilli give enormous surface area for absorption.', zh: '絨毛的適應特徵：指狀突起與微絨毛提供極大表面積以進行吸收。' },
+          { en: 'One-cell-thick epithelium shortens diffusion distance; rich capillaries absorb sugars/amino acids; lacteal absorbs lipids.', zh: '單層上皮細胞縮短擴散距離；微血管網吸收單糖與氨基酸；乳糜管吸收脂溶性物質。' },
+          { en: 'Most water (~80–90%) is actually absorbed here by osmosis alongside solutes!', zh: '人體大部分水分（約 80–90%）其實是藉滲透作用在小腸被吸收！' }
+        ],
+        reactions: [
+          {
+            enzyme: { en: 'Carbohydrases (Maltase, Sucrase, Lactase)', zh: '碳水化合物酶（麥芽糖酶、蔗糖酶、乳糖酶）' },
+            eq: { en: 'Maltose → Glucose + Glucose (disaccharides → monosaccharides)', zh: '麥芽糖 → 葡萄糖 + 葡萄糖（雙糖 → 單糖）' },
+            nonEnz: false
+          },
+          {
+            enzyme: { en: 'Proteases / Peptidases', zh: '蛋白酶 / 肽酶' },
+            eq: { en: 'Peptides / Polypeptides → Amino acids', zh: '肽 / 多肽 → 氨基酸' },
+            nonEnz: false
+          },
+          {
+            enzyme: { en: 'Lipases', zh: '脂肪酶' },
+            eq: { en: 'Lipids → Fatty acids + Glycerol', zh: '脂質 → 脂肪酸 + 甘油' },
+            nonEnz: false
+          }
+        ],
+        dse: {
+          en: 'Glucose & amino acids enter blood capillaries (diffusion + active transport) → hepatic portal vein → liver. Fatty acids & glycerol recombine inside epithelial cells into lipid droplets → enter the LACTEAL (lymphatic vessel)!',
+          zh: '葡萄糖與氨基酸進入微血管（擴散及主動轉運）→ 肝門靜脈 → 肝臟；脂肪酸與甘油在絨毛上皮細胞內重新合成脂肪，進入「乳糜管」（淋巴系統）！'
+        }
+      },
+      {
+        id: 'colon',
+        num: 6,
+        tStart: 0.74,
+        tEnd: 0.90,
+        tFocus: 0.82,
+        name: { en: 'Large Intestine (Colon)', zh: '大腸（結腸）' },
+        short: { en: 'Colon', zh: '大腸' },
+        ph: 6.5,
+        phRange: '6.0 – 7.0',
+        phColor: '#60a5fa',
+        fogColor: 0x1a2038,
+        wallColor: 0x9f6b70,
+        lightColor: 0xbfdbfe,
+        ambientInt: 0.88,
+        fogDensity: 0.042,
+        role: { en: 'Water & Mineral Salt Absorption', zh: '吸收剩餘水分及礦物質' },
+        tags: ['abs', 'noenz'],
+        juice: {
+          en: 'Mucus to lubricate semi-solid waste. NO digestive enzymes are secreted in the colon.',
+          zh: '分泌黏液潤滑半固體殘渣。大腸不會分泌消化酶。'
+        },
+        physical: [
+          { en: 'Absorbs remaining water (by osmosis) and mineral salts, turning watery residue into semi-solid faeces.', zh: '藉滲透作用吸收剩餘水分及礦物質，使稀液狀殘渣變得較為固體（形成糞便）。' },
+          { en: 'Mutualistic gut bacteria synthesize small amounts of vitamins (e.g., Vitamin K & B) and help break down some undigested material.', zh: '共生腸道細菌協助合成少量維他命（如維他命 K 及 B），並分解部分殘渣。' },
+          { en: 'Segmented haustral pouches slowly propel contents toward the rectum.', zh: '結腸袋（haustra）緩慢收縮，將糞便推向直腸。' }
+        ],
+        reactions: [
+          {
+            enzyme: { en: 'No Digestive Enzymes', zh: '沒有消化酶' },
+            eq: { en: 'No chemical digestion occurs here — focus is water & mineral reabsorption + mucus lubrication.', zh: '此處不進行化學消化，主要作用是回收水分與礦物質，並以黏液潤滑。' },
+            nonEnz: true
+          }
+        ],
+        dse: {
+          en: 'Watch out for the water-absorption myth: the SMALL intestine absorbs MOST water; the large intestine absorbs the REMAINING water. If transit is too fast, too little water is absorbed → diarrhoea.',
+          zh: '常見迷思：吸收「大部分」水分的器官其實是「小腸」，大腸只吸收「剩餘」的水分。若食物殘渣通過大腸過快，吸收水分不足，便會引致腹瀉。'
+        }
+      },
+      {
+        id: 'rectum',
+        num: 7,
+        tStart: 0.90,
+        tEnd: 1.00,
+        tFocus: 0.955,
+        name: { en: 'Rectum & Anus (Egestion)', zh: '直腸及肛門（排遺）' },
+        short: { en: 'Rectum', zh: '直腸' },
+        ph: 6.4,
+        phRange: '6.0 – 6.8',
+        phColor: '#a78bfa',
+        fogColor: 0x20152a,
+        wallColor: 0x8a5260,
+        lightColor: 0xddd6fe,
+        ambientInt: 0.86,
+        fogDensity: 0.044,
+        role: { en: 'Temporary Storage & Egestion', zh: '暫存糞便與排遺' },
+        tags: ['egest', 'noenz'],
+        juice: {
+          en: 'Mucus for smooth passage during egestion. No digestive enzymes.',
+          zh: '分泌黏液以便排遺順暢進行。不含消化酶。'
+        },
+        physical: [
+          { en: 'Temporarily stores faeces (undigested food like cellulose, dead cells, bacteria, bile pigments, and some water).', zh: '暫存糞便（含未被消化的纖維素、死細胞、細菌、膽色素及少量水分）。' },
+          { en: 'Relaxation of the anal sphincter muscles releases faeces outside the body (egestion / defaecation).', zh: '肛門括約肌舒張時，糞便會排出體外（排遺 / 排便）。' }
+        ],
+        reactions: [
+          {
+            enzyme: { en: 'Egestion ≠ Excretion', zh: '排遺 ≠ 排泄' },
+            eq: { en: 'Removal of undigested food that was never absorbed into body cells.', zh: '排出的是未曾被身體細胞吸收的食物殘渣，並非細胞代謝廢物。' },
+            nonEnz: true
+          }
+        ],
+        dse: {
+          en: 'HKEAA classic definition check: EGESTION (排遺) removes undigested food via the anus. EXCRETION (排泄) removes metabolic waste (urea, CO₂) produced inside cells via kidneys/lungs!',
+          zh: 'HKEAA 必考定義：排遺（Egestion）是經肛門排出「未被消化／吸收的食物殘渣」；排泄（Excretion）是經腎臟／肺等排出細胞產生的「代謝廢物」（如尿素、二氧化碳）！'
+        }
+      }
+    ];
+
+    const QUIZ_QUESTIONS = [
+      {
+        stationId: 'mouth',
+        q: {
+          en: 'In the mouth (pH ~7.0), which chemical reaction is catalysed by salivary amylase?',
+          zh: '在口腔（pH 約 7.0）內，唾液澱粉酶催化哪項化學反應？'
+        },
+        opts: [
+          { en: 'Starch → Glucose directly', zh: '澱粉直接分解為葡萄糖' },
+          { en: 'Starch → Maltose', zh: '澱粉 → 麥芽糖' },
+          { en: 'Proteins → Polypeptides', zh: '蛋白質 → 多肽' },
+          { en: 'Lipids → Fatty acids + glycerol', zh: '脂質 → 脂肪酸 + 甘油' }
+        ],
+        ans: 1,
+        explain: {
+          en: 'Salivary amylase hydrolyses starch into the disaccharide maltose only. Maltase in the small intestine later converts maltose into glucose.',
+          zh: '唾液澱粉酶只會把澱粉水解成雙糖「麥芽糖」；麥芽糖要到小腸才由麥芽糖酶進一步轉化為葡萄糖。'
+        }
+      },
+      {
+        stationId: 'oesophagus',
+        q: {
+          en: 'What pushes a bolus downward through the oesophagus, even if a person is upside down?',
+          zh: '即使人處於倒立狀態，是什麼力量把食團沿食道向下推動？'
+        },
+        opts: [
+          { en: 'Gravity acting on the moist bolus', zh: '地心吸力拉動濕潤的食團' },
+          { en: 'Suction generated by stomach acid', zh: '胃酸產生的吸力' },
+          { en: 'Peristalsis by alternating circular & longitudinal muscle waves', zh: '環肌與縱肌交替收縮產生的蠕動波' },
+          { en: 'Cilia beating along the oesophagus', zh: '食道壁上的纖毛擺動' }
+        ],
+        ans: 2,
+        explain: {
+          en: 'Peristalsis involves antagonistic contraction of circular muscles behind the bolus and longitudinal muscles ahead of it. The oesophagus secretes mucus only (no enzymes).',
+          zh: '蠕動是食團後方環肌收縮、前方縱肌收縮（環肌舒張）的拮抗運動。食道只分泌黏液，不含消化酶。'
+        }
+      },
+      {
+        stationId: 'stomach',
+        q: {
+          en: 'Which statement accurately describes hydrochloric acid (HCl) in gastric juice?',
+          zh: '以下哪項正確描述胃液中鹽酸（HCl）的作用？'
+        },
+        opts: [
+          { en: 'It is an enzyme that digests proteins into amino acids.', zh: '它是一種把蛋白質分解為氨基酸的酶。' },
+          { en: 'It provides an acidic pH (~1.5–2.0) for pepsin and kills most bacteria.', zh: '它提供最適酸性環境（pH 1.5–2.0）予胃蛋白酶，並殺滅大部分細菌。' },
+          { en: 'It emulsifies fats into tiny oil droplets.', zh: '它把脂肪乳化成微小油滴。' },
+          { en: 'It creates an optimum pH for salivary amylase.', zh: '它為唾液澱粉酶提供最適 pH 環境。' }
+        ],
+        ans: 1,
+        explain: {
+          en: 'HCl is NOT an enzyme. It provides the strongly acidic optimum pH for pepsin, activates pepsinogen, kills most ingested bacteria, and denatures salivary amylase.',
+          zh: '鹽酸並非消化酶。它為胃蛋白酶提供強酸性最適環境、激活胃蛋白酶原、殺滅大多數細菌，並使唾液澱粉酶變性。'
+        }
+      },
+      {
+        stationId: 'duodenum',
+        q: {
+          en: 'If a student’s bile duct is blocked, which nutrient is most poorly digested in the duodenum, and why?',
+          zh: '若膽管被阻塞，哪一類食物在十二指腸內的消化會最受影響？為什麼？'
+        },
+        opts: [
+          { en: 'Lipids — less emulsification means smaller surface area for pancreatic lipase.', zh: '脂質——缺乏乳化作用，減少了胰脂肪酶可作用的表面積。' },
+          { en: 'Lipids — bile contains the enzyme lipase that breaks fats down.', zh: '脂質——因為膽汁含有分解脂肪的脂肪酶。' },
+          { en: 'Starch — bile breaks starch directly into glucose.', zh: '澱粉——因為膽汁直接把澱粉分解為葡萄糖。' },
+          { en: 'Proteins — bile is the main protease in the duodenum.', zh: '蛋白質——因為膽汁是主要的蛋白酶。' }
+        ],
+        ans: 0,
+        explain: {
+          en: 'Bile contains NO enzymes! Produced by the liver and stored in the gall bladder, bile salts physically emulsify large lipid drops into tiny droplets, increasing surface area for lipase.',
+          zh: '膽汁不含任何消化酶！它由肝臟製造並貯存於膽囊，膽鹽藉物理性乳化增加表面積，讓脂肪酶更有效地分解脂質。'
+        }
+      },
+      {
+        stationId: 'ileum',
+        q: {
+          en: 'After digestion in the small intestine, where do fatty acids and glycerol mainly enter after recombining inside villus epithelial cells?',
+          zh: '脂肪酸和甘油在絨毛上皮細胞內重新合成脂肪後，主要會進入哪個構造？'
+        },
+        opts: [
+          { en: 'Directly into the hepatic portal vein', zh: '直接進入肝門靜脈' },
+          { en: 'Blood capillaries inside the villus', zh: '絨毛內的微血管網' },
+          { en: 'The lacteal (lymphatic vessel) inside the villus', zh: '絨毛內的乳糜管（淋巴管）' },
+          { en: 'The gall bladder for storage', zh: '膽囊以作貯存' }
+        ],
+        ans: 2,
+        explain: {
+          en: 'Water-soluble glucose and amino acids enter the blood capillaries (→ hepatic portal vein → liver). Recombined lipids enter the central lacteal inside each villus.',
+          zh: '水溶性的葡萄糖和氨基酸進入微血管（→ 肝門靜脈 → 肝臟）；重新合成的脂質則進入絨毛中央的「乳糜管」（淋巴系統）。'
+        }
+      },
+      {
+        stationId: 'colon',
+        q: {
+          en: 'Which statement correctly compares water absorption in the small and large intestines?',
+          zh: '以下哪項正確比較小腸與大腸吸收水分的情況？'
+        },
+        opts: [
+          { en: 'Only the large intestine absorbs water; the small intestine absorbs zero.', zh: '只有大腸吸收水分；小腸完全不吸收水分。' },
+          { en: 'The small intestine absorbs most water; the large intestine absorbs the remaining water and minerals.', zh: '小腸吸收大部分水分；大腸則吸收剩餘的水分及礦物質。' },
+          { en: 'The large intestine secretes amylase and lipase to absorb water.', zh: '大腸分泌澱粉酶及脂肪酶以協助吸水。' },
+          { en: 'No water is absorbed by osmosis anywhere in the gut.', zh: '消化道內完全沒有藉滲透作用吸收水分。' }
+        ],
+        ans: 1,
+        explain: {
+          en: 'Most water (~80–90%) is absorbed in the small intestine by osmosis alongside solutes; the colon absorbs remaining water and mineral salts, with no digestive enzymes.',
+          zh: '大部分水分（約 80–90%）其實在小腸藉滲透作用吸收；大腸只吸收剩餘的水分和礦物質，而且不會分泌消化酶。'
+        }
+      },
+      {
+        stationId: 'rectum',
+        q: {
+          en: 'Why is the removal of faeces through the anus classified as EGESTION rather than EXCRETION?',
+          zh: '為什麼經肛門排出糞便屬於「排遺」而非「排泄」？'
+        },
+        opts: [
+          { en: 'Because faeces are liquid while urine is solid.', zh: '因為糞便是液體而尿液是固體。' },
+          { en: 'Because faeces mainly contain undigested food that was never absorbed into body cells.', zh: '因為糞便主要含未曾被身體細胞吸收的食物殘渣，而非細胞代謝廢物。' },
+          { en: 'Because the rectum makes urea from amino acids.', zh: '因為直腸會由氨基酸製造尿素。' },
+          { en: 'Because egestion requires enzymes.', zh: '因為排遺需要消化酶參與。' }
+        ],
+        ans: 1,
+        explain: {
+          en: 'Excretion removes metabolic wastes made inside cells (urea, CO₂). Egestion removes undigested food residue (e.g., cellulose) that never entered body cells.',
+          zh: '排泄移除的是細胞內代謝產生的廢物（如尿素、二氧化碳）；排遺排出的是從未進入細胞的未消化食物殘渣（如纖維素）。'
+        }
+      }
+    ];
+
+    // =========================================================================
+    // 2. APPLICATION STATE
+    // =========================================================================
+    const state = {
+      lang: 'en',
+      camMode: 'inside',   // 'inside' | 'chase' | 'overview'
+      activeTab: 'explore', // 'explore' | 'experiment' | 'quiz'
+      t: 0.008,            // spline progress [0, 1]
+      targetT: null,
+      playing: true,
+      speed: 1.0,          // 0.5 | 1.0 | 2.0
+      driveDir: 0,         // -1 | 0 | 1 (manual hold buttons / keys)
+      panelOpen: window.innerWidth > 820,
+      soundOn: false,
+      stationIdx: 0,
+      lastBannerIdx: -1,
+      meal: 'balanced',    // balanced | starch | protein | lipid
+      bileOpen: true,
+      acidLevel: 100,      // 0..150 (%) -> affects stomach pH
+      peristalsisSpeed: 1.0,
+      lookYaw: 0,
+      lookPitch: 0,
+      quizIdx: 0,
+      quizScore: 0,
+      quizStreak: 0,
+      quizAnswered: null,
+      quizDone: false,
+    };
+
+    const SPEEDS = [0.5, 1.0, 2.0];
+    let speedPtr = 1;
+
+    // Optional procedural Web Audio (zero external assets, safe muted default)
+    let audioCtx = null;
+    function ensureAudio() {
+      if (!audioCtx) {
+        const AC = window.AudioContext || window.webkitAudioContext;
+        if (AC) audioCtx = new AC();
+      }
+      if (audioCtx && audioCtx.state === 'suspended') {
+        audioCtx.resume().catch(() => {});
+      }
+    }
+    function playTone(freq, dur = 0.16, type = 'sine', gainVal = 0.05) {
+      if (!state.soundOn || !audioCtx) return;
+      const now = audioCtx.currentTime;
+      const osc = audioCtx.createOscillator();
+      const g = audioCtx.createGain();
+      osc.type = type;
+      osc.frequency.setValueAtTime(freq, now);
+      osc.frequency.exponentialRampToValueAtTime(freq * 1.12, now + dur);
+      g.gain.setValueAtTime(0.0001, now);
+      g.gain.linearRampToValueAtTime(gainVal, now + 0.015);
+      g.gain.exponentialRampToValueAtTime(0.0001, now + dur);
+      osc.connect(g).connect(audioCtx.destination);
+      osc.start(now);
+      osc.stop(now + dur + 0.02);
+    }
+
+    function getEffectivePh(station) {
+      if (station.id === 'stomach') {
+        // acidLevel 0 -> pH 6.2 (neutralized), 100 -> pH 1.8, 150 -> pH 1.2
+        return THREE.MathUtils.clamp(6.2 - (state.acidLevel / 100) * 4.4, 1.2, 6.4);
+      }
+      if (station.id === 'duodenum' && !state.bileOpen) {
+        // Without alkaline bile buffering, duodenum stays slightly more acidic
+        return 6.6;
+      }
+      return station.ph;
+    }
+
+    function getPhDescriptor(ph, lang) {
+      const t = UI_TEXT[lang];
+      if (ph < 3.5) return t.stronglyAcidic;
+      if (ph < 6.7) return t.slightlyAcidic;
+      if (ph <= 7.3) return t.neutral;
+      if (ph <= 8.0) return t.slightlyAlkaline;
+      return t.alkaline;
+    }
+
+    function getPhHex(ph) {
+      if (ph < 2.6) return '#ef4444';
+      if (ph < 4.5) return '#f97316';
+      if (ph < 6.6) return '#eab308';
+      if (ph <= 7.3) return '#34d399';
+      if (ph <= 8.0) return '#2dd4bf';
+      return '#38bdf8';
+    }
+
+    function getStationAtT(t) {
+      for (let i = 0; i < STATIONS.length; i++) {
+        if (t <= STATIONS[i].tEnd || i === STATIONS.length - 1) return i;
+      }
+      return STATIONS.length - 1;
+    }
+
+    // =========================================================================
+    // 3. THREE.JS r188 SCENE, RENDERER & ANATOMICAL SPLINE
+    // =========================================================================
+    const wrap = document.getElementById('canvas-wrap');
+    const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.22;
+    renderer.shadowMap.enabled = false;
+    wrap.appendChild(renderer.domElement);
+
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color(0x091322);
+    scene.fog = new THREE.FogExp2(0x3b1823, 0.038);
+
+    const camera = new THREE.PerspectiveCamera(64, window.innerWidth / window.innerHeight, 0.12, 220);
+    camera.position.set(0, 12, 18);
+
+    const controls = new OrbitControls(camera, renderer.domElement);
+    controls.enableDamping = true;
+    controls.dampingFactor = 0.06;
+    controls.minDistance = 12;
+    controls.maxDistance = 76;
+    controls.enabled = false;
+
+    // Anatomically inspired 3D curve (Mouth -> Oesophagus -> Stomach -> Duodenum -> Ileum -> Colon -> Rectum)
+    // Gentle wide bends keep curvature radius > lumen radius so tunnel walls never self-intersect!
+    const controlPts = [
+      // 1. Mouth (top-front-center, opening slightly forward)
+      new THREE.Vector3(0.0, 15.8, 5.4),
+      new THREE.Vector3(0.0, 15.2, 2.0),
+      new THREE.Vector3(0.0, 14.0, -0.4),
+      // 2. Oesophagus (smooth vertical descent)
+      new THREE.Vector3(0.0, 11.2, -0.8),
+      new THREE.Vector3(0.3, 8.2, -0.6),
+      new THREE.Vector3(1.1, 5.6, 0.0),
+      // 3. Stomach (smooth wide J-shape bulging to viewer right +X)
+      new THREE.Vector3(3.4, 4.4, 0.7),
+      new THREE.Vector3(5.6, 2.1, 1.3),
+      new THREE.Vector3(4.8, -0.7, 1.0),
+      new THREE.Vector3(1.9, -1.2, 0.4),
+      // 4. Duodenum (wide C-loop curling viewer left -X & back)
+      new THREE.Vector3(-1.5, -0.8, -0.4),
+      new THREE.Vector3(-3.8, -2.5, -1.0),
+      new THREE.Vector3(-3.0, -5.0, -0.6),
+      // 5. Small Intestine (broad smooth S-coils centered in abdomen)
+      new THREE.Vector3(0.4, -5.6, 0.8),
+      new THREE.Vector3(3.8, -6.5, 1.6),
+      new THREE.Vector3(2.8, -8.5, 0.6),
+      new THREE.Vector3(-1.8, -8.1, 1.5),
+      new THREE.Vector3(-3.5, -9.8, 0.4),
+      new THREE.Vector3(0.0, -10.8, 1.4),
+      new THREE.Vector3(3.6, -10.4, -0.3),
+      new THREE.Vector3(3.2, -8.4, -2.1),
+      // 6. Large Intestine / Colon (connect ileum smoothly to caecum on viewer LEFT -X, ascend, transverse, descend +X)
+      new THREE.Vector3(-1.2, -8.8, -2.5),
+      new THREE.Vector3(-5.6, -9.0, -1.4),
+      new THREE.Vector3(-7.0, -5.4, -0.4),
+      new THREE.Vector3(-7.0, -1.4, 0.6),
+      new THREE.Vector3(-3.4, 0.5, 2.7),
+      new THREE.Vector3(1.8, 0.3, 3.5),
+      new THREE.Vector3(6.6, -0.8, 2.1),
+      new THREE.Vector3(7.4, -4.8, 0.6),
+      new THREE.Vector3(6.6, -9.4, 0.0),
+      new THREE.Vector3(3.2, -12.4, -0.2),
+      // 7. Rectum (centered straight down)
+      new THREE.Vector3(0.2, -13.3, -0.2),
+      new THREE.Vector3(0.0, -16.4, -0.2),
+    ];
+
+    const curve = new THREE.CatmullRomCurve3(controlPts, false, 'centripetal', 0.5);
+
+    // Organ-accurate variable lumen radius profile along t ∈ [0, 1]
+    function smoothstep(a, b, x) {
+      const k = Math.max(0, Math.min(1, (x - a) / (b - a)));
+      return k * k * (3 - 2 * k);
+    }
+
+    function getTubeRadius(t) {
+      let r = 1.6;
+      // Wide mouth chamber
+      const mouthBell = 1.0 - smoothstep(0.055, 0.115, t);
+      r += mouthBell * 1.15;
+      // Narrower muscular oesophagus (0.11 - 0.23)
+      const oes = smoothstep(0.095, 0.135, t) * (1.0 - smoothstep(0.215, 0.255, t));
+      r -= oes * 0.42;
+      // Bulbous J-shaped stomach (0.24 - 0.39), sized cleanly to avoid J-bend self-intersection
+      const stom = smoothstep(0.23, 0.28, t) * (1.0 - smoothstep(0.365, 0.415, t));
+      r += stom * 1.02 * (0.85 + 0.15 * Math.sin((t - 0.24) * 20.0));
+      // Cardiac & pyloric sphincter pinches
+      const cardiac = Math.exp(-Math.pow((t - 0.228) / 0.018, 2));
+      r -= cardiac * 0.24;
+      const pyloric = Math.exp(-Math.pow((t - 0.392) / 0.015, 2));
+      r -= pyloric * 0.38;
+      // Duodenum slight widening (0.41 - 0.53)
+      const duo = smoothstep(0.405, 0.44, t) * (1.0 - smoothstep(0.51, 0.55, t));
+      r += duo * 0.18;
+      // Ileum narrower coiled lumen
+      const ileum = smoothstep(0.53, 0.57, t) * (1.0 - smoothstep(0.72, 0.76, t));
+      r -= ileum * 0.18;
+      if (ileum > 0.05) {
+        r += Math.sin(t * 210) * 0.04 * ileum;
+      }
+      // Large intestine wider segmented haustra (0.75 - 0.90)
+      const colon = smoothstep(0.74, 0.78, t) * (1.0 - smoothstep(0.89, 0.93, t));
+      r += colon * 0.52;
+      if (colon > 0.05) {
+        r += Math.abs(Math.sin(t * 130)) * 0.16 * colon;
+      }
+      // Rectum tapering slightly to anus
+      const rect = smoothstep(0.91, 0.97, t);
+      r -= rect * 0.24;
+      // Subtle gastric rugae ribs
+      if (stom > 0.1) {
+        r += Math.sin(t * 140) * 0.04 * stom;
+      }
+      return Math.max(0.95, r);
+    }
+
+    // Build parallel-transport (rotation-minimizing) frames to avoid twisting/flipping
+    const SEGMENTS = 340;
+    const RADIAL = 24;
+    const ptSamples = [];
+    const tangents = [];
+    const normals = [];
+    const binormals = [];
+    const radii = [];
+
+    for (let i = 0; i <= SEGMENTS; i++) {
+      const t = i / SEGMENTS;
+      ptSamples.push(curve.getPointAt(t));
+      tangents.push(curve.getTangentAt(t).normalize());
+      radii.push(getTubeRadius(t));
+    }
+
+    // Initial orthonormal frame
+    const upInit = Math.abs(tangents[0].y) < 0.9 ? new THREE.Vector3(0, 1, 0) : new THREE.Vector3(0, 0, 1);
+    const n0 = new THREE.Vector3().crossVectors(upInit, tangents[0]).normalize();
+    const b0 = new THREE.Vector3().crossVectors(tangents[0], n0).normalize();
+    normals.push(n0);
+    binormals.push(b0);
+
+    for (let i = 1; i <= SEGMENTS; i++) {
+      const prevT = tangents[i - 1];
+      const currT = tangents[i];
+      const prevN = normals[i - 1].clone();
+      const axis = new THREE.Vector3().crossVectors(prevT, currT);
+      const axisLen = axis.length();
+      if (axisLen > 1e-6) {
+        axis.divideScalar(axisLen);
+        const angle = Math.acos(THREE.MathUtils.clamp(prevT.dot(currT), -1, 1));
+        prevN.applyAxisAngle(axis, angle);
+      }
+      prevN.normalize();
+      const currB = new THREE.Vector3().crossVectors(currT, prevN).normalize();
+      normals.push(prevN);
+      binormals.push(currB);
+    }
+
+    function sampleFrame(t) {
+      const f = THREE.MathUtils.clamp(t, 0, 1) * SEGMENTS;
+      const i0 = Math.min(SEGMENTS - 1, Math.floor(f));
+      const i1 = i0 + 1;
+      const a = f - i0;
+      const pos = ptSamples[i0].clone().lerp(ptSamples[i1], a);
+      const tan = tangents[i0].clone().lerp(tangents[i1], a).normalize();
+      const nor = normals[i0].clone().lerp(normals[i1], a).normalize();
+      const bin = binormals[i0].clone().lerp(binormals[i1], a).normalize();
+      const rad = THREE.MathUtils.lerp(radii[i0], radii[i1], a);
+      return { pos, tan, nor, bin, rad };
+    }
+
+    // =========================================================================
+    // 4. PROCEDURAL MUCOSA TEXTURES (Color + Bump)
+    // =========================================================================
+    function createMucosaTextures() {
+      const size = 512;
+      const colCanvas = document.createElement('canvas');
+      colCanvas.width = size;
+      colCanvas.height = size;
+      const ctx = colCanvas.getContext('2d');
+
+      const bumpCanvas = document.createElement('canvas');
+      bumpCanvas.width = size;
+      bumpCanvas.height = size;
+      const bctx = bumpCanvas.getContext('2d');
+
+      // Base fleshy organic surface
+      ctx.fillStyle = '#e5b8bf';
+      ctx.fillRect(0, 0, size, size);
+      bctx.fillStyle = '#808080';
+      bctx.fillRect(0, 0, size, size);
+
+      // Soft organic mucosal ripples / cellular folds
+      for (let i = 0; i < 42; i++) {
+        const y = (i / 42) * size;
+        ctx.beginPath();
+        bctx.beginPath();
+        for (let x = 0; x <= size; x += 16) {
+          const wave = Math.sin((x / size) * Math.PI * 6 + i * 1.1) * 5;
+          if (x === 0) {
+            ctx.moveTo(x, y + wave);
+            bctx.moveTo(x, y + wave);
+          } else {
+            ctx.lineTo(x, y + wave);
+            bctx.lineTo(x, y + wave);
+          }
+        }
+        ctx.strokeStyle = i % 2 === 0 ? 'rgba(255,235,238,0.22)' : 'rgba(130,52,64,0.16)';
+        ctx.lineWidth = 4 + (i % 3) * 2;
+        ctx.stroke();
+
+        bctx.strokeStyle = i % 2 === 0 ? 'rgba(220,220,220,0.34)' : 'rgba(40,40,40,0.34)';
+        bctx.lineWidth = 5;
+        bctx.stroke();
+      }
+
+      // Fine organic capillary veins
+      ctx.lineCap = 'round';
+      for (let v = 0; v < 55; v++) {
+        let vx = (v * 97) % size;
+        let vy = (v * 53) % size;
+        ctx.beginPath();
+        ctx.moveTo(vx, vy);
+        for (let s = 0; s < 7; s++) {
+          vx += Math.sin(v * 3.1 + s * 1.7) * 18;
+          vy += Math.cos(v * 1.9 + s * 2.1) * 18;
+          ctx.lineTo(vx, vy);
+        }
+        ctx.strokeStyle = 'rgba(148, 28, 48, 0.16)';
+        ctx.lineWidth = 1.2 + (v % 3) * 0.5;
+        ctx.stroke();
+      }
+
+      // Wet specular dimples
+      for (let d = 0; d < 280; d++) {
+        const dx = (d * 173 + 29) % size;
+        const dy = (d * 211 + 67) % size;
+        const r = 4 + (d % 9);
+        const grad = bctx.createRadialGradient(dx, dy, 0, dx, dy, r);
+        grad.addColorStop(0, d % 2 === 0 ? 'rgba(255,255,255,0.18)' : 'rgba(20,20,20,0.18)');
+        grad.addColorStop(1, 'rgba(128,128,128,0)');
+        bctx.fillStyle = grad;
+        bctx.beginPath();
+        bctx.arc(dx, dy, r, 0, Math.PI * 2);
+        bctx.fill();
+      }
+
+      const colorTex = new THREE.CanvasTexture(colCanvas);
+      colorTex.wrapS = THREE.RepeatWrapping;
+      colorTex.wrapT = THREE.RepeatWrapping;
+      colorTex.repeat.set(3, 28);
+      colorTex.colorSpace = THREE.SRGBColorSpace;
+
+      const bumpTex = new THREE.CanvasTexture(bumpCanvas);
+      bumpTex.wrapS = THREE.RepeatWrapping;
+      bumpTex.wrapT = THREE.RepeatWrapping;
+      bumpTex.repeat.set(3, 28);
+
+      return { colorTex, bumpTex };
+    }
+
+    const mucosaTex = createMucosaTextures();
+
+    // Helper: blended organ vertex color along t
+    const organColorStops = STATIONS.map(s => ({ t: s.tFocus, col: new THREE.Color(s.wallColor) }));
+    function getWallColor(t) {
+      if (t <= organColorStops[0].t) return organColorStops[0].col.clone();
+      for (let i = 0; i < organColorStops.length - 1; i++) {
+        const a = organColorStops[i];
+        const b = organColorStops[i + 1];
+        if (t <= b.t) {
+          const u = smoothstep(a.t, b.t, t);
+          return a.col.clone().lerp(b.col, u);
+        }
+      }
+      return organColorStops[organColorStops.length - 1].col.clone();
+    }
+
+    // Build Digestive Tract Geometry with Vertex Colors & organic folds
+    function buildTractGeometry() {
+      const positions = [];
+      const uvs = [];
+      const colors = [];
+      const indices = [];
+
+      for (let i = 0; i <= SEGMENTS; i++) {
+        const t = i / SEGMENTS;
+        const p = ptSamples[i];
+        const n = normals[i];
+        const b = binormals[i];
+        const baseR = radii[i];
+        const col = getWallColor(t);
+
+        const isStomach = t > 0.24 && t < 0.39;
+        const isColon = t > 0.75 && t < 0.90;
+        const isOes = t > 0.11 && t < 0.22;
+
+        for (let j = 0; j <= RADIAL; j++) {
+          const v = j / RADIAL;
+          const theta = v * Math.PI * 2;
+          let r = baseR;
+
+          // Gentle organic cross-section sculpting (prevents pinched creases)
+          if (isStomach) {
+            r *= 1.0 + 0.04 * Math.sin(theta * 7 + t * 42) + 0.025 * Math.cos(theta * 5);
+          } else if (isColon) {
+            r *= 1.0 + 0.06 * Math.sin(theta * 3) + 0.03 * Math.sin(t * 130);
+          } else if (isOes) {
+            r *= 1.0 + 0.04 * Math.sin(theta * 6);
+          } else {
+            r *= 1.0 + 0.02 * Math.sin(theta * 6 + t * 50);
+          }
+
+          const cos = Math.cos(theta);
+          const sin = Math.sin(theta);
+          const vx = p.x + r * (cos * n.x + sin * b.x);
+          const vy = p.y + r * (cos * n.y + sin * b.y);
+          const vz = p.z + r * (cos * n.z + sin * b.z);
+
+          positions.push(vx, vy, vz);
+          uvs.push(v, t);
+
+          // Slightly darker ridges for natural internal depth
+          const shade = 0.88 + 0.14 * (0.5 + 0.5 * Math.sin(theta * 6 + t * 65));
+          colors.push(col.r * shade, col.g * shade, col.b * shade);
+        }
+      }
+
+      const stride = RADIAL + 1;
+      for (let i = 0; i < SEGMENTS; i++) {
+        for (let j = 0; j < RADIAL; j++) {
+          const a = i * stride + j;
+          const b = a + stride;
+          const c = b + 1;
+          const d = a + 1;
+          indices.push(a, d, b);
+          indices.push(d, c, b);
+        }
+      }
+
+      const geo = new THREE.BufferGeometry();
+      geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+      geo.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+      geo.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
+      geo.setIndex(indices);
+      geo.computeVertexNormals();
+
+      // Stitch normals across the longitudinal seam (j=0 and j=RADIAL)
+      const normAttr = geo.attributes.normal;
+      for (let i = 0; i <= SEGMENTS; i++) {
+        const a = i * stride;
+        const b = a + RADIAL;
+        const nx = (normAttr.getX(a) + normAttr.getX(b)) * 0.5;
+        const ny = (normAttr.getY(a) + normAttr.getY(b)) * 0.5;
+        const nz = (normAttr.getZ(a) + normAttr.getZ(b)) * 0.5;
+        const len = Math.hypot(nx, ny, nz) || 1;
+        normAttr.setXYZ(a, nx / len, ny / len, nz / len);
+        normAttr.setXYZ(b, nx / len, ny / len, nz / len);
+      }
+      normAttr.needsUpdate = true;
+      return geo;
+    }
+
+    const tractGeo = buildTractGeometry();
+
+    // Inner mucosal wall (visible when inside / chase cam)
+    const innerTractMat = new THREE.MeshPhysicalMaterial({
+      vertexColors: true,
+      map: mucosaTex.colorTex,
+      bumpMap: mucosaTex.bumpTex,
+      bumpScale: 0.14,
+      roughness: 0.34,
+      metalness: 0.04,
+      clearcoat: 0.65,
+      clearcoatRoughness: 0.25,
+      side: THREE.BackSide,
+    });
+    const innerTractMesh = new THREE.Mesh(tractGeo, innerTractMat);
+    scene.add(innerTractMesh);
+
+    // Outer translucent X-ray anatomical shell (visible in Overview mode!)
+    const outerTractMat = new THREE.MeshPhysicalMaterial({
+      vertexColors: true,
+      roughness: 0.32,
+      metalness: 0.05,
+      transparent: true,
+      opacity: 0.58,
+      depthWrite: false,
+      side: THREE.FrontSide,
+      emissive: new THREE.Color(0x162436),
+      emissiveIntensity: 0.35,
+    });
+    const outerTractMesh = new THREE.Mesh(tractGeo, outerTractMat);
+    outerTractMesh.visible = false;
+    scene.add(outerTractMesh);
+
+    // Glowing centerline spline guide (shown in X-Ray Map mode)
+    const routeLine = new THREE.Line(
+      new THREE.BufferGeometry().setFromPoints(ptSamples),
+      new THREE.LineBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.72 })
+    );
+    routeLine.visible = false;
+    scene.add(routeLine);
+
+    // =========================================================================
+    // 5. ANATOMICAL LANDMARKS: TEETH, TONGUE, ACCESSORY ORGANS, SPHINCTERS, VILLI
+    // =========================================================================
+
+    // --- 5a. Teeth & Tongue inside the Mouth (t ≈ 0.025–0.055) ---
+    const mouthGroup = new THREE.Group();
+    const toothMat = new THREE.MeshPhysicalMaterial({
+      color: 0xf7f3e8,
+      roughness: 0.22,
+      metalness: 0.0,
+      clearcoat: 0.85,
+      clearcoatRoughness: 0.12,
+    });
+    const fMouth = sampleFrame(0.048);
+    const toothAnchor = new THREE.Group();
+    toothAnchor.position.copy(fMouth.pos);
+    const lookM = new THREE.Matrix4().lookAt(
+      fMouth.pos,
+      fMouth.pos.clone().add(fMouth.tan),
+      new THREE.Vector3(0, 1, 0)
+    );
+    toothAnchor.quaternion.setFromRotationMatrix(lookM);
+
+    // Upper & lower tooth arches around mouth cavity
+    for (const sideY of [1, -1]) {
+      for (let i = -5; i <= 5; i++) {
+        const angle = (i / 6.2) * Math.PI * 0.75;
+        const tooth = new THREE.Mesh(
+          new THREE.CapsuleGeometry(0.19, Math.abs(i) <= 2 ? 0.34 : 0.26, 6, 10),
+          toothMat
+        );
+        tooth.position.set(Math.sin(angle) * 2.15, sideY * (1.72 + Math.cos(angle) * 0.32), Math.cos(angle) * 0.9 - 0.8);
+        tooth.rotation.x = sideY * 0.22;
+        toothAnchor.add(tooth);
+      }
+    }
+    // Sculpted tongue mound at floor of mouth
+    const tongueMat = new THREE.MeshPhysicalMaterial({
+      color: 0xd95f76,
+      roughness: 0.42,
+      clearcoat: 0.55,
+      clearcoatRoughness: 0.3,
+    });
+    const tongue = new THREE.Mesh(new THREE.SphereGeometry(1.45, 24, 18), tongueMat);
+    tongue.scale.set(1.15, 0.42, 1.5);
+    tongue.position.set(0, -1.95, 0.4);
+    toothAnchor.add(tongue);
+    mouthGroup.add(toothAnchor);
+    scene.add(mouthGroup);
+
+    // --- 5b. Accessory Organs (Liver, Gall Bladder, Pancreas + Ducts) ---
+    const accessoryGroup = new THREE.Group();
+
+    // Liver (viewer LEFT = -X, anatomical right upper abdomen)
+    const liverMat = new THREE.MeshPhysicalMaterial({
+      color: 0x7f2626,
+      roughness: 0.36,
+      clearcoat: 0.5,
+      transparent: true,
+      opacity: 0.82,
+    });
+    const liverR = new THREE.Mesh(new THREE.SphereGeometry(2.65, 26, 20), liverMat);
+    liverR.scale.set(1.22, 0.82, 0.78);
+    liverR.position.set(-4.9, 3.0, 0.5);
+    liverR.rotation.z = 0.24;
+    const liverL = new THREE.Mesh(new THREE.SphereGeometry(1.9, 22, 16), liverMat);
+    liverL.scale.set(1.25, 0.62, 0.66);
+    liverL.position.set(-1.9, 3.6, 0.8);
+    liverL.rotation.z = -0.28;
+    accessoryGroup.add(liverR, liverL);
+
+    // Gall Bladder (emerald-green pear sac beneath liver)
+    const gbMat = new THREE.MeshPhysicalMaterial({
+      color: 0x10b981,
+      emissive: 0x065f46,
+      emissiveIntensity: 0.45,
+      roughness: 0.25,
+      clearcoat: 0.7,
+      transparent: true,
+      opacity: 0.88,
+    });
+    const gallBladder = new THREE.Mesh(new THREE.CapsuleGeometry(0.62, 0.9, 10, 16), gbMat);
+    gallBladder.position.set(-3.9, 0.9, 1.3);
+    gallBladder.rotation.z = -0.45;
+    accessoryGroup.add(gallBladder);
+
+    // Bile duct leading straight into Duodenum (t ≈ 0.445)
+    const fDuoBile = sampleFrame(0.445);
+    const bileDuctCurve = new THREE.CatmullRomCurve3([
+      gallBladder.position.clone(),
+      new THREE.Vector3(-3.3, -0.4, 0.7),
+      fDuoBile.pos.clone(),
+    ]);
+    const bileDuct = new THREE.Mesh(
+      new THREE.TubeGeometry(bileDuctCurve, 22, 0.19, 10, false),
+      new THREE.MeshPhysicalMaterial({
+        color: 0x34d399,
+        emissive: 0x059669,
+        emissiveIntensity: 0.55,
+        roughness: 0.28,
+      })
+    );
+    accessoryGroup.add(bileDuct);
+
+    // Pancreas (golden leaf gland behind/below stomach)
+    const pancMat = new THREE.MeshPhysicalMaterial({
+      color: 0xf59e0b,
+      emissive: 0x78350f,
+      emissiveIntensity: 0.28,
+      roughness: 0.48,
+      transparent: true,
+      opacity: 0.86,
+    });
+    const pancreas = new THREE.Mesh(new THREE.CapsuleGeometry(0.75, 4.1, 10, 16), pancMat);
+    pancreas.position.set(1.3, -2.1, -1.6);
+    pancreas.rotation.z = Math.PI * 0.47;
+    pancreas.scale.set(0.92, 1.0, 0.6);
+    accessoryGroup.add(pancreas);
+
+    const pancDuctCurve = new THREE.CatmullRomCurve3([
+      new THREE.Vector3(-0.7, -2.1, -1.3),
+      fDuoBile.pos.clone().add(new THREE.Vector3(0, -0.35, -0.2)),
+    ]);
+    const pancDuct = new THREE.Mesh(
+      new THREE.TubeGeometry(pancDuctCurve, 12, 0.15, 8, false),
+      new THREE.MeshPhysicalMaterial({ color: 0xfcd34d, emissive: 0xb45309, emissiveIntensity: 0.4 })
+    );
+    accessoryGroup.add(pancDuct);
+    accessoryGroup.visible = false;
+    scene.add(accessoryGroup);
+
+    // Visible Bile Duct Opening & Glowing Emerald Jet inside the Duodenum lumen!
+    const bileJetGroup = new THREE.Group();
+    const bileOpeningPos = fDuoBile.pos.clone().addScaledVector(fDuoBile.nor, fDuoBile.rad * 0.88);
+    const bileNozzle = new THREE.Mesh(
+      new THREE.TorusGeometry(0.32, 0.09, 10, 20),
+      new THREE.MeshPhysicalMaterial({ color: 0x10b981, emissive: 0x059669, emissiveIntensity: 0.9, roughness: 0.25 })
+    );
+    bileNozzle.position.copy(bileOpeningPos);
+    bileNozzle.lookAt(fDuoBile.pos);
+    bileJetGroup.add(bileNozzle);
+
+    const bileStream = new THREE.Mesh(
+      new THREE.ConeGeometry(0.45, 2.2, 16, 1, true),
+      new THREE.MeshBasicMaterial({
+        color: 0x34d399,
+        transparent: true,
+        opacity: 0.42,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false,
+        side: THREE.DoubleSide,
+      })
+    );
+    bileStream.position.copy(bileOpeningPos.clone().lerp(fDuoBile.pos, 0.48));
+    bileStream.quaternion.setFromUnitVectors(
+      new THREE.Vector3(0, -1, 0),
+      fDuoBile.pos.clone().sub(bileOpeningPos).normalize()
+    );
+    bileJetGroup.add(bileStream);
+    scene.add(bileJetGroup);
+
+    // --- 5c. Animated Peristalsis Wave Rings (Oesophagus, Stomach & Colon) ---
+    const ringMatOes = new THREE.MeshStandardMaterial({
+      color: 0xffa6bd,
+      emissive: 0xf43f5e,
+      emissiveIntensity: 0.25,
+      transparent: true,
+      opacity: 0.36,
+      roughness: 0.4,
+      depthWrite: false,
+    });
+    const periRings = [];
+    for (let i = 0; i < 6; i++) {
+      const mesh = new THREE.Mesh(new THREE.TorusGeometry(1.0, 0.14, 12, 32), ringMatOes);
+      scene.add(mesh);
+      periRings.push({ mesh, phase: i / 6 });
+    }
+
+    // --- 5d. Muscular Sphincter Rings (Cardiac, Pyloric, Anal) ---
+    const sphincterDefs = [
+      { t: 0.228, color: 0xf472b6 },
+      { t: 0.392, color: 0xfb923c },
+      { t: 0.742, color: 0x60a5fa },
+      { t: 0.985, color: 0xa78bfa },
+    ];
+    sphincterDefs.forEach(s => {
+      const f = sampleFrame(s.t);
+      const ring = new THREE.Mesh(
+        new THREE.TorusGeometry(f.rad * 0.92, 0.22, 12, 28),
+        new THREE.MeshPhysicalMaterial({
+          color: s.color,
+          emissive: s.color,
+          emissiveIntensity: 0.22,
+          roughness: 0.38,
+          clearcoat: 0.5,
+        })
+      );
+      ring.position.copy(f.pos);
+      ring.lookAt(f.pos.clone().add(f.tan));
+      scene.add(ring);
+    });
+
+    // --- 5e. Lush Animated Instanced Villi Carpet in Small Intestine (t ∈ [0.54, 0.735]) ---
+    const VILLI_COUNT = 600;
+    const villusGeo = new THREE.CapsuleGeometry(0.12, 0.42, 4, 7);
+    // Shift capsule base to y=0 so it protrudes inward cleanly
+    villusGeo.translate(0, 0.28, 0);
+    const villusMat = new THREE.MeshPhysicalMaterial({
+      color: 0xf29aa4,
+      emissive: 0x45121e,
+      emissiveIntensity: 0.18,
+      roughness: 0.48,
+      clearcoat: 0.4,
+    });
+    const villiMesh = new THREE.InstancedMesh(villusGeo, villusMat, VILLI_COUNT);
+    const dummy = new THREE.Object3D();
+    const villiData = [];
+    for (let i = 0; i < VILLI_COUNT; i++) {
+      const t = 0.545 + (i / VILLI_COUNT) * 0.19;
+      const theta = (i * 2.3999632) % (Math.PI * 2); // golden angle distribution!
+      const f = sampleFrame(t);
+      const dir = new THREE.Vector3()
+        .addScaledVector(f.nor, Math.cos(theta))
+        .addScaledVector(f.bin, Math.sin(theta))
+        .normalize();
+      const basePos = f.pos.clone().addScaledVector(dir, f.rad * 0.96);
+      const inward = dir.clone().negate();
+      const sc = 0.8 + ((i * 37) % 10) * 0.05;
+      dummy.position.copy(basePos);
+      dummy.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), inward);
+      dummy.scale.set(sc, sc * 1.15, sc);
+      dummy.updateMatrix();
+      villiMesh.setMatrixAt(i, dummy.matrix);
+      villiData.push({ basePos, inward, sc, phase: i * 0.37 });
+    }
+    villiMesh.instanceMatrix.needsUpdate = true;
+    scene.add(villiMesh);
+
+    // --- 5f. Stomach Bubbling Acidic Pool Glow (subtle ambient glow spheres) ---
+    const acidOrbGroup = new THREE.Group();
+    const acidOrbMat = new THREE.MeshBasicMaterial({
+      color: 0xa3e635,
+      transparent: true,
+      opacity: 0.24,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+    });
+    for (let i = 0; i < 18; i++) {
+      const t = 0.255 + (i / 18) * 0.125;
+      const f = sampleFrame(t);
+      const orb = new THREE.Mesh(new THREE.SphereGeometry(0.18 + (i % 4) * 0.09, 10, 10), acidOrbMat);
+      orb.position.copy(f.pos).addScaledVector(f.nor, (Math.sin(i * 3.1)) * f.rad * 0.5).addScaledVector(f.bin, (Math.cos(i * 2.3)) * f.rad * 0.5);
+      orb.userData = { baseY: orb.position.y, phase: i * 0.7 };
+      acidOrbGroup.add(orb);
+    }
+    scene.add(acidOrbGroup);
+
+    // =========================================================================
+    // 6. HERO SUBMARINE MODEL (Yellow Research Bio-Sub)
+    // =========================================================================
+    function createSubmarine() {
+      const sub = new THREE.Group();
+
+      const yellowHull = new THREE.MeshPhysicalMaterial({
+        color: 0xfbbf24,
+        metalness: 0.38,
+        roughness: 0.26,
+        clearcoat: 0.9,
+        clearcoatRoughness: 0.1,
+      });
+      const darkMetal = new THREE.MeshStandardMaterial({
+        color: 0x1e293b,
+        metalness: 0.78,
+        roughness: 0.32,
+      });
+      const canopyGlass = new THREE.MeshPhysicalMaterial({
+        color: 0x38bdf8,
+        emissive: 0x0ea5e9,
+        emissiveIntensity: 0.55,
+        roughness: 0.08,
+        metalness: 0.1,
+        transparent: true,
+        opacity: 0.78,
+        clearcoat: 1.0,
+      });
+
+      // Streamlined hull using LatheGeometry along +Z forward
+      const hullPts = [
+        new THREE.Vector2(0.02, -0.82),
+        new THREE.Vector2(0.24, -0.72),
+        new THREE.Vector2(0.39, -0.45),
+        new THREE.Vector2(0.46, 0.0),
+        new THREE.Vector2(0.42, 0.38),
+        new THREE.Vector2(0.28, 0.64),
+        new THREE.Vector2(0.02, 0.74),
+      ];
+      const hullGeo = new THREE.LatheGeometry(hullPts, 28);
+      hullGeo.rotateX(Math.PI / 2); // align nose along +Z
+      const hull = new THREE.Mesh(hullGeo, yellowHull);
+      hull.castShadow = true;
+      sub.add(hull);
+
+      // Titanium trim ring
+      const trim = new THREE.Mesh(new THREE.TorusGeometry(0.455, 0.036, 10, 28), darkMetal);
+      trim.position.z = 0.08;
+      sub.add(trim);
+
+      // Glowing aqua cockpit bubble dome at front (+Z)
+      const dome = new THREE.Mesh(new THREE.SphereGeometry(0.30, 22, 16), canopyGlass);
+      dome.position.set(0, 0.14, 0.42);
+      dome.scale.set(1.0, 0.82, 1.05);
+      sub.add(dome);
+
+      // Conning tower / dorsal fin
+      const tower = new THREE.Mesh(new THREE.CapsuleGeometry(0.11, 0.24, 6, 12), yellowHull);
+      tower.position.set(0, 0.47, -0.05);
+      tower.scale.set(0.85, 1, 1.6);
+      sub.add(tower);
+
+      const beacon = new THREE.Mesh(
+        new THREE.SphereGeometry(0.055, 10, 10),
+        new THREE.MeshBasicMaterial({ color: 0x5eead4 })
+      );
+      beacon.position.set(0, 0.68, -0.05);
+      sub.add(beacon);
+
+      // Side dive planes / wings
+      const wingGeo = new THREE.BoxGeometry(1.18, 0.05, 0.30);
+      const wing = new THREE.Mesh(wingGeo, darkMetal);
+      wing.position.set(0, -0.02, -0.08);
+      sub.add(wing);
+
+      // Navigation wingtip lights (red port, green starboard)
+      const portLight = new THREE.Mesh(new THREE.SphereGeometry(0.04, 8, 8), new THREE.MeshBasicMaterial({ color: 0xf43f5e }));
+      portLight.position.set(-0.6, -0.02, -0.02);
+      const stbdLight = new THREE.Mesh(new THREE.SphereGeometry(0.04, 8, 8), new THREE.MeshBasicMaterial({ color: 0x34d399 }));
+      stbdLight.position.set(0.6, -0.02, -0.02);
+      sub.add(portLight, stbdLight);
+
+      // Twin rear propellers
+      const props = [];
+      for (const sx of [-0.24, 0.24]) {
+        const shroud = new THREE.Mesh(new THREE.TorusGeometry(0.16, 0.028, 8, 18), darkMetal);
+        shroud.position.set(sx, -0.03, -0.78);
+        sub.add(shroud);
+
+        const propGroup = new THREE.Group();
+        propGroup.position.set(sx, -0.03, -0.78);
+        const bladeMat = new THREE.MeshStandardMaterial({ color: 0xfde68a, metalness: 0.85, roughness: 0.25 });
+        for (let b = 0; b < 3; b++) {
+          const blade = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.05, 0.015), bladeMat);
+          blade.rotation.z = (b / 3) * Math.PI * 2;
+          blade.rotation.x = 0.35;
+          propGroup.add(blade);
+        }
+        sub.add(propGroup);
+        props.push(propGroup);
+      }
+
+      // Soft volumetric headlight cones pointing forward (+Z)
+      const coneMat = new THREE.MeshBasicMaterial({
+        color: 0xe0f7ff,
+        transparent: true,
+        opacity: 0.085,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false,
+        side: THREE.DoubleSide,
+      });
+      for (const sx of [-0.18, 0.18]) {
+        const beam = new THREE.Mesh(new THREE.ConeGeometry(1.1, 6.0, 18, 1, true), coneMat);
+        beam.rotation.x = -Math.PI / 2;
+        beam.position.set(sx, -0.05, 3.6);
+        sub.add(beam);
+      }
+
+      // Real Three.js headlight illuminating organic mucosa ahead!
+      const headLight = new THREE.PointLight(0xeef8ff, 18, 22, 1.35);
+      headLight.position.set(0, 0.25, 2.2);
+      sub.add(headLight);
+
+      const trailLight = new THREE.PointLight(0x38bdf8, 8, 10, 1.5);
+      trailLight.position.set(0, 0.2, -1.4);
+      sub.add(trailLight);
+
+      sub.userData = { props, beacon, headLight, coneMat };
+      return sub;
+    }
+
+    const submarine = createSubmarine();
+    scene.add(submarine);
+
+    // =========================================================================
+    // 7. INSTANCED LIVING MOLECULES, ENZYMES, BILE, HCl & WATER PARTICLES
+    // =========================================================================
+    const PARTICLE_COUNT = 440;
+    const molGeo = new THREE.IcosahedronGeometry(0.16, 1);
+    const molMat = new THREE.MeshStandardMaterial({
+      color: 0xffffff,
+      emissive: 0x111111,
+      roughness: 0.25,
+      metalness: 0.12,
+    });
+    const molMesh = new THREE.InstancedMesh(molGeo, molMat, PARTICLE_COUNT);
+    molMesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+    scene.add(molMesh);
+
+    const pData = [];
+    const tmpColor = new THREE.Color();
+    for (let i = 0; i < PARTICLE_COUNT; i++) {
+      // Spread particles organically throughout all 7 stations
+      const tBase = (i / PARTICLE_COUNT + Math.random() * 0.008) % 1;
+      const angle = Math.random() * Math.PI * 2;
+      const radFrac = 0.22 + Math.random() * 0.62;
+      const speed = 0.002 + Math.random() * 0.006;
+      const phase = Math.random() * Math.PI * 2;
+
+      // Determine biological role by station
+      let kind = 'nutrient';
+      if (tBase < 0.11) kind = i % 3 === 0 ? 'enzyme' : (i % 2 === 0 ? 'starch' : 'maltose');
+      else if (tBase < 0.23) kind = i % 2 === 0 ? 'water' : 'starch';
+      else if (tBase < 0.39) kind = i % 3 === 0 ? 'hcl' : (i % 3 === 1 ? 'protein' : 'enzyme');
+      else if (tBase < 0.54) kind = i % 4 === 0 ? 'bile' : (i % 4 === 1 ? 'lipid' : (i % 4 === 2 ? 'enzyme' : 'starch'));
+      else if (tBase < 0.74) kind = i % 3 === 0 ? 'glucose' : (i % 3 === 1 ? 'amino' : 'enzyme');
+      else if (tBase < 0.90) kind = i % 2 === 0 ? 'water' : 'bacteria';
+      else kind = 'waste';
+
+      pData.push({ tBase, t: tBase, angle, radFrac, speed, phase, kind, scale: 0.75 + Math.random() * 0.65 });
+    }
+
+    function updateParticleAppearance(p, idx, time) {
+      const meal = state.meal;
+      let hex = 0xfbbf24;
+      let sc = p.scale;
+
+      // Adjust color & size dynamically based on meal choice, bile duct, and acid level!
+      if (p.kind === 'starch') {
+        hex = 0xfbbf24; // warm amber
+        sc *= meal === 'starch' ? 1.55 : (meal === 'balanced' ? 1.1 : 0.45);
+      } else if (p.kind === 'maltose') {
+        hex = 0xfde047;
+        sc *= meal === 'starch' ? 1.25 : 0.85;
+      } else if (p.kind === 'protein') {
+        hex = 0xe879f9; // magenta protein
+        sc *= meal === 'protein' ? 1.65 : (meal === 'balanced' ? 1.15 : 0.45);
+      } else if (p.kind === 'amino') {
+        hex = 0xc084fc;
+        sc *= meal === 'protein' ? 1.25 : 0.9;
+      } else if (p.kind === 'lipid') {
+        hex = 0xf59e0b; // golden oil globule
+        const emulsified = state.bileOpen && p.t > 0.445;
+        sc *= (meal === 'lipid' ? 1.65 : (meal === 'balanced' ? 1.2 : 0.45)) * (emulsified ? 0.58 : 1.55);
+      } else if (p.kind === 'bile') {
+        hex = 0x34d399; // emerald bile salt droplet
+        sc *= state.bileOpen ? 1.05 : 0.01;
+      } else if (p.kind === 'hcl') {
+        hex = 0xa3e635; // bright lime-acid bubble
+        sc *= Math.max(0.05, state.acidLevel / 100) * 0.92;
+      } else if (p.kind === 'enzyme') {
+        hex = 0x2dd4bf; // cyan-teal enzyme
+        sc *= 1.05 + 0.14 * Math.sin(time * 4 + p.phase);
+      } else if (p.kind === 'glucose') {
+        hex = 0x38bdf8; // glowing cyan glucose
+        sc *= meal === 'starch' ? 1.3 : 0.95;
+      } else if (p.kind === 'water') {
+        hex = 0x60a5fa; // sapphire H2O
+        sc *= 0.92;
+      } else if (p.kind === 'bacteria') {
+        hex = 0x5eead4; // beneficial flora
+        sc *= 1.12;
+      } else {
+        hex = 0x926247; // semi-solid residue
+        sc *= 1.25;
+      }
+
+      tmpColor.setHex(hex);
+      molMesh.setColorAt(idx, tmpColor);
+      return sc;
+    }
+
+    // Scene lighting for dramatic bio-discovery depth
+    const hemiLight = new THREE.HemisphereLight(0xffdde8, 0x16243b, 0.95);
+    scene.add(hemiLight);
+
+    const overviewKey = new THREE.DirectionalLight(0xfff4ea, 2.2);
+    overviewKey.position.set(16, 22, 24);
+    overviewKey.castShadow = true;
+    overviewKey.shadow.mapSize.set(1024, 1024);
+    scene.add(overviewKey);
+
+    const overviewRim = new THREE.DirectionalLight(0x38bdf8, 1.1);
+    overviewRim.position.set(-18, -10, -16);
+    scene.add(overviewRim);
+
+    // =========================================================================
+    // 8. 3D PIN LABELS (VISIBLE IN X-RAY OVERVIEW MODE)
+    // =========================================================================
+    const labelsLayer = document.getElementById('labels-layer');
+    const pinOffsets = {
+      mouth:      new THREE.Vector3(0.0, 17.0, 5.2),
+      oesophagus: new THREE.Vector3(2.8, 10.6, 0.2),
+      stomach:    new THREE.Vector3(7.6, 2.5, 1.5),
+      duodenum:   new THREE.Vector3(-4.2, -3.8, 0.4),
+      ileum:      new THREE.Vector3(1.2, -7.8, 2.8),
+      colon:      new THREE.Vector3(-8.2, -0.8, 1.8),
+      rectum:     new THREE.Vector3(0.0, -16.6, 1.2),
+    };
+    const pinDefs = [
+      ...STATIONS.map((s, i) => ({
+        key: s.id,
+        pos: pinOffsets[s.id] || sampleFrame(s.tFocus).pos.clone(),
+        color: s.phColor,
+        stationIdx: i,
+        accessory: false,
+      })),
+      { key: 'liver', pos: new THREE.Vector3(-5.8, 5.2, 1.4), color: '#f87171', accessory: true },
+      { key: 'gallBladder', pos: new THREE.Vector3(-6.2, 0.9, 2.4), color: '#34d399', accessory: true },
+      { key: 'pancreas', pos: new THREE.Vector3(4.2, -2.5, -0.6), color: '#fbbf24', accessory: true },
+    ];
+
+    const pinEls = pinDefs.map(def => {
+      const el = document.createElement('button');
+      el.className = 'map-pin' + (def.accessory ? ' accessory' : '');
+      el.innerHTML = `<span class="pin-dot" style="background:${def.color}"></span><span class="pin-lbl"></span>`;
+      if (!def.accessory) {
+        el.addEventListener('click', () => jumpToStation(def.stationIdx));
+      } else {
+        el.addEventListener('click', () => jumpToStation(3)); // Duodenum!
+      }
+      labelsLayer.appendChild(el);
+      return { def, el };
+    });
+
+    function updateOverviewPins() {
+      const show = state.camMode === 'overview';
+      labelsLayer.style.display = show ? 'block' : 'none';
+      if (!show) return;
+
+      const w = window.innerWidth;
+      const h = window.innerHeight;
+      const v = new THREE.Vector3();
+      pinEls.forEach(({ def, el }) => {
+        v.copy(def.pos).project(camera);
+        if (v.z > 1 || v.z < -1) {
+          el.style.display = 'none';
+          return;
+        }
+        el.style.display = 'flex';
+        el.style.left = ((v.x * 0.5 + 0.5) * w) + 'px';
+        el.style.top = ((-v.y * 0.5 + 0.5) * h) + 'px';
+        const lbl = el.querySelector('.pin-lbl');
+        if (def.accessory) {
+          lbl.textContent = UI_TEXT[state.lang][def.key];
+        } else {
+          const st = STATIONS[def.stationIdx];
+          lbl.textContent = `${st.num}. ${st.short[state.lang]}`;
+          el.classList.toggle('active', def.stationIdx === state.stationIdx);
+        }
+      });
+    }
+
+    // =========================================================================
+    // 9. UI RENDERING (Bilingual EN / 繁體中文)
+    // =========================================================================
+    const elPanel = document.getElementById('side-panel');
+    const elPanelBody = document.getElementById('panel-body');
+    const elStationPills = document.getElementById('station-pills');
+    const elSlider = document.getElementById('journey-slider');
+    const elDepthPct = document.getElementById('depth-pct');
+    const elBanner = document.getElementById('station-banner');
+    const elCockpit = document.getElementById('cockpit-overlay');
+    let bannerTimer = null;
+
+    function buildStationPills() {
+      elStationPills.innerHTML = '';
+      STATIONS.forEach((s, i) => {
+        const b = document.createElement('button');
+        b.className = 'st-pill' + (i === state.stationIdx ? ' active' : '');
+        b.innerHTML = `<span class="st-dot" style="background:${s.phColor}"></span><span>${s.short[state.lang]}</span>`;
+        b.addEventListener('click', () => jumpToStation(i));
+        elStationPills.appendChild(b);
+      });
+    }
+
+    function buildLegend() {
+      const grid = document.getElementById('legend-grid');
+      grid.innerHTML = LEGEND_ITEMS.map(item => `
+        <div class="legend-item">
+          <span class="dot" style="background:${item.color};color:${item.color}"></span>
+          <span>${item[state.lang]}</span>
+        </div>
+      `).join('');
+    }
+
+    function renderStaticText() {
+      const t = UI_TEXT[state.lang];
+      document.getElementById('ui-title').textContent = t.title;
+      document.getElementById('ui-subtitle').textContent = t.subtitle;
+      document.getElementById('btn-lang').textContent = t.langSwitch;
+      document.querySelectorAll('[data-i18n]').forEach(el => {
+        const k = el.dataset.i18n;
+        if (t[k]) el.textContent = t[k];
+      });
+      buildStationPills();
+      buildLegend();
+      updateTelemetryUI();
+      renderPanel();
+    }
+
+    function updateTelemetryUI() {
+      const st = STATIONS[state.stationIdx];
+      const ph = getEffectivePh(st);
+      const phHex = getPhHex(ph);
+      document.documentElement.style.setProperty('--ph-color', phHex);
+      document.getElementById('tele-ph').textContent = ph.toFixed(1);
+      document.getElementById('tele-ph-label').textContent = getPhDescriptor(ph, state.lang);
+      document.getElementById('ph-marker').style.left = `${THREE.MathUtils.clamp((ph / 14) * 100, 2, 98)}%`;
+
+      elStationPills.querySelectorAll('.st-pill').forEach((pill, i) => {
+        pill.classList.toggle('active', i === state.stationIdx);
+      });
+    }
+
+    function showStationBanner(idx) {
+      if (idx === state.lastBannerIdx) return;
+      state.lastBannerIdx = idx;
+      const st = STATIONS[idx];
+      const ph = getEffectivePh(st);
+      document.getElementById('banner-num').textContent = st.num;
+      document.getElementById('banner-title').textContent = st.name[state.lang];
+      document.getElementById('banner-sub').textContent = `pH ${ph.toFixed(1)} · ${st.role[state.lang]}`;
+      elBanner.classList.add('show');
+      clearTimeout(bannerTimer);
+      bannerTimer = setTimeout(() => elBanner.classList.remove('show'), 2600);
+      playTone(320 + idx * 55, 0.16, 'sine', 0.045);
+    }
+
+    function renderExploreHTML() {
+      const t = UI_TEXT[state.lang];
+      const st = STATIONS[state.stationIdx];
+      const ph = getEffectivePh(st);
+
+      const tagLabels = {
+        mech: { en: 'Mechanical Digestion', zh: '物理性消化' },
+        chem: { en: 'Chemical Digestion', zh: '化學性消化' },
+        abs: { en: 'Absorption', zh: '吸收作用' },
+        noenz: { en: 'No Enzymes', zh: '無消化酶' },
+        egest: { en: 'Egestion', zh: '排遺' },
+      };
+
+      const tagsHtml = st.tags.map(k => `<span class="tag ${k}">${tagLabels[k][state.lang]}</span>`).join('');
+      const rxHtml = st.reactions.map(r => `
+        <div class="eq-item ${r.nonEnz ? 'non-enz' : ''}">
+          <span class="eq-enzyme">${r.enzyme[state.lang]}</span>
+          <div class="eq-reaction">${r.eq[state.lang]}</div>
+        </div>
+      `).join('');
+
+      const physHtml = st.physical.map(p => `<li>${p[state.lang]}</li>`).join('');
+
+      return `
+        <div class="organ-header">
+          <div>
+            <div class="organ-kicker">${state.lang === 'en' ? `STATION ${st.num} / 7` : `第 ${st.num} 站 / 共 7 站`}</div>
+            <h2 class="organ-title">${st.name[state.lang]}</h2>
+            <div class="organ-sub">${st.role[state.lang]}</div>
+          </div>
+          <div class="organ-ph-badge">
+            <b>pH ${ph.toFixed(1)}</b>
+            <span>${st.phRange}</span>
+          </div>
+        </div>
+
+        <div class="tag-row">${tagsHtml}</div>
+
+        <div class="info-section">
+          <h3>${t.secConditions}</h3>
+          <div class="kv-grid">
+            <div class="kv-box">
+              <span>${t.lblTemp}</span>
+              <strong>37 °C</strong>
+            </div>
+            <div class="kv-box">
+              <span>${t.lblPhRange}</span>
+              <strong>${st.phRange} (${getPhDescriptor(ph, state.lang)})</strong>
+            </div>
+          </div>
+          <div style="margin-top:8px">
+            <span style="font-size:10.5px;color:var(--text-dim);font-weight:700;display:block;margin-bottom:2px;">${t.secJuice}</span>
+            <p>${st.juice[state.lang]}</p>
+          </div>
+        </div>
+
+        <div class="info-section">
+          <h3>${t.secDigestion}</h3>
+          ${rxHtml}
+        </div>
+
+        <div class="info-section">
+          <h3>${t.secPhysical}</h3>
+          <ul>${physHtml}</ul>
+        </div>
+
+        <div class="dse-tip">
+          <h3>★ ${t.secDse}</h3>
+          <p>${st.dse[state.lang]}</p>
+        </div>
+      `;
+    }
+
+    function getLabReadout() {
+      const lang = state.lang;
+      const lines = [];
+      if (state.meal === 'starch') {
+        lines.push(lang === 'en'
+          ? '• <b>Starch</b> surges in the mouth & duodenum → digested to maltose (amylase), then glucose (maltase in ileum).'
+          : '• <b>澱粉</b>在口腔及十二指腸明顯增加 → 經澱粉酶分解為麥芽糖，再於迴腸由麥芽糖酶分解為葡萄糖。');
+      } else if (state.meal === 'protein') {
+        lines.push(lang === 'en'
+          ? '• <b>Proteins</b> stay intact in the mouth, then break down in the stomach (pepsin) & duodenum/ileum (trypsin, peptidases → amino acids).'
+          : '• <b>蛋白質</b>在口腔不被消化，進入胃（胃蛋白酶）及十二指腸／迴腸（胰蛋白酶、肽酶 → 氨基酸）才開始分解。');
+      } else if (state.meal === 'lipid') {
+        lines.push(lang === 'en'
+          ? '• <b>Lipids</b> are digested mainly in the duodenum & ileum after bile emulsifies large droplets into tiny drops.'
+          : '• <b>脂質</b>主要在十二指腸及迴腸經膽汁乳化後，再由脂肪酶分解為脂肪酸和甘油。');
+      } else {
+        lines.push(lang === 'en'
+          ? '• <b>Balanced meal:</b> Watch starch, proteins & lipids break down sequentially at each optimum pH station!'
+          : '• <b>均衡膳食：</b>觀察澱粉、蛋白質和脂質如何在最適 pH 的器官內依序被分解！');
+      }
+
+      if (!state.bileOpen) {
+        lines.push(lang === 'en'
+          ? '• <b style="color:#fda4af">Bile Duct BLOCKED:</b> Large golden lipid globules stay big in the duodenum! Lipase surface area drops sharply.'
+          : '• <b style="color:#fda4af">膽管阻塞：</b>十二指腸中的金色大油滴無法乳化變小！脂肪酶作用的表面積大減，脂質消化變慢。');
+      }
+
+      const stomPh = getEffectivePh(STATIONS[2]);
+      if (state.acidLevel < 40) {
+        lines.push(lang === 'en'
+          ? `• <b style="color:#fcd34d">Low HCl (pH ${stomPh.toFixed(1)}):</b> Stomach loses acidity — pepsin activity plunges & bacteria survival rises!`
+          : `• <b style="color:#fcd34d">胃酸不足（pH ${stomPh.toFixed(1)}）：</b>胃內酸性減弱，胃蛋白酶活性大降，殺菌能力亦下降！`);
+      } else {
+        lines.push(lang === 'en'
+          ? `• <b>Stomach HCl optimal (pH ${stomPh.toFixed(1)}):</b> Pepsin works efficiently and bacteria are killed.`
+          : `• <b>胃酸正常（pH ${stomPh.toFixed(1)}）：</b>胃蛋白酶維持高活性，並有效殺滅細菌。`);
+      }
+      return lines.join('<br/>');
+    }
+
+    function renderExperimentHTML() {
+      const t = UI_TEXT[state.lang];
+      const mealBtns = MEALS.map(m => `
+        <button class="meal-btn ${state.meal === m.id ? 'active' : ''}" data-meal="${m.id}">
+          <span>${m[state.lang]}</span>
+          <small>${state.lang === 'en' ? m.subEn : m.subZh}</small>
+        </button>
+      `).join('');
+
+      const stomPh = getEffectivePh(STATIONS[2]).toFixed(1);
+
+      return `
+        <p style="margin:0 0 12px;font-size:12.4px;color:var(--text-dim);line-height:1.48">${t.lblLabIntro}</p>
+
+        <div class="ctrl-group">
+          <div class="ctrl-label"><span>${t.lblMeal}</span></div>
+          <div class="meal-grid">${mealBtns}</div>
+        </div>
+
+        <div class="toggle-row">
+          <div>
+            <strong>${t.lblBile}</strong>
+            <small>${t.lblBileSub}</small>
+          </div>
+          <button class="switch-btn ${state.bileOpen ? 'on' : 'blocked'}" id="btn-bile-toggle">
+            ${state.bileOpen ? t.lblOpen : t.lblBlocked}
+          </button>
+        </div>
+
+        <div class="ctrl-group" style="margin-top:12px">
+          <div class="ctrl-label">
+            <span>${t.lblAcid}</span>
+            <span class="mono" id="lab-ph-readout">pH ${stomPh}</span>
+          </div>
+          <input type="range" id="slider-acid" min="0" max="150" value="${state.acidLevel}" />
+          <small style="display:block;font-size:10.6px;color:var(--text-dim);margin-top:3px">${t.lblAcidSub}</small>
+        </div>
+
+        <div class="ctrl-group">
+          <div class="ctrl-label">
+            <span>${t.lblPeristalsis}</span>
+            <span class="mono" id="lab-peri-readout">${state.peristalsisSpeed.toFixed(1)}×</span>
+          </div>
+          <input type="range" id="slider-peri" min="2" max="25" value="${Math.round(state.peristalsisSpeed * 10)}" />
+        </div>
+
+        <div class="readout-box">
+          <div style="font-size:10.5px;font-weight:800;letter-spacing:0.06em;text-transform:uppercase;color:var(--accent-teal);margin-bottom:5px">${t.lblLabReadout}</div>
+          <div id="lab-readout-text">${getLabReadout()}</div>
+        </div>
+
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:10px">
+          <button class="dock-btn" style="width:100%" id="lab-jump-stomach">→ ${STATIONS[2].short[state.lang]}</button>
+          <button class="dock-btn" style="width:100%" id="lab-jump-duo">→ ${STATIONS[3].short[state.lang]}</button>
+        </div>
+      `;
+    }
+
+    function renderQuizHTML() {
+      const t = UI_TEXT[state.lang];
+      if (state.quizDone) {
+        const pct = Math.round((state.quizScore / QUIZ_QUESTIONS.length) * 100);
+        return `
+          <div style="text-align:center;padding:16px 6px">
+            <div style="font-size:42px;margin-bottom:6px">${pct >= 70 ? '🏆' : '🧭'}</div>
+            <h2 style="margin:0 0 6px;font-size:20px">${t.lblQuizDoneTitle}</h2>
+            <div style="font-family:'JetBrains Mono',monospace;font-size:28px;font-weight:800;color:var(--accent-teal);margin:10px 0">${state.quizScore} / ${QUIZ_QUESTIONS.length} (${pct}%)</div>
+            <p style="font-size:13px;line-height:1.5;color:var(--text-dim);margin:0 0 14px">${pct >= 70 ? t.lblQuizDoneGood : t.lblQuizDoneMid}</p>
+            <button class="primary-btn" id="btn-quiz-restart">${t.lblQuizRestart}</button>
+          </div>
+        `;
+      }
+
+      const item = QUIZ_QUESTIONS[state.quizIdx];
+      const st = STATIONS.find(s => s.id === item.stationId);
+      const keys = ['A', 'B', 'C', 'D'];
+
+      const optsHtml = item.opts.map((opt, idx) => {
+        let cls = 'quiz-opt';
+        if (state.quizAnswered !== null) {
+          if (idx === item.ans) cls += ' correct';
+          else if (idx === state.quizAnswered) cls += ' wrong';
+        }
+        return `
+          <button class="${cls}" data-opt="${idx}" ${state.quizAnswered !== null ? 'disabled' : ''}>
+            <span class="opt-key">${keys[idx]}</span>
+            <span>${opt[state.lang]}</span>
+          </button>
+        `;
+      }).join('');
+
+      let fbHtml = '';
+      if (state.quizAnswered !== null) {
+        const ok = state.quizAnswered === item.ans;
+        fbHtml = `
+          <div class="quiz-feedback ${ok ? '' : 'bad'}">
+            <strong>${ok ? '✓ ' + t.lblCorrect : '✗ ' + t.lblWrong}</strong>
+            <div style="margin-top:4px">${item.explain[state.lang]}</div>
+          </div>
+          <button class="primary-btn" id="btn-quiz-next">
+            ${state.quizIdx === QUIZ_QUESTIONS.length - 1 ? t.lblQuizFinish : t.lblQuizNext}
+          </button>
+        `;
+      }
+
+      return `
+        <div class="quiz-meta">
+          <span>Q${state.quizIdx + 1} / ${QUIZ_QUESTIONS.length}</span>
+          <span>${t.lblQuizScore}: ${state.quizScore} · ${t.lblQuizStreak}: ${state.quizStreak}</span>
+        </div>
+        <div class="quiz-progress-track">
+          <div class="quiz-progress-fill" style="width:${((state.quizIdx + (state.quizAnswered !== null ? 1 : 0)) / QUIZ_QUESTIONS.length) * 100}%"></div>
+        </div>
+        <div style="font-size:11px;color:var(--accent-amber);font-weight:700;margin-bottom:6px">📍 ${t.lblJumpOrgan} ${st.name[state.lang]}</div>
+        <p class="quiz-q">${item.q[state.lang]}</p>
+        ${optsHtml}
+        ${fbHtml}
+      `;
+    }
+
+    function renderPanel() {
+      if (state.activeTab === 'explore') {
+        elPanelBody.innerHTML = renderExploreHTML();
+      } else if (state.activeTab === 'experiment') {
+        elPanelBody.innerHTML = renderExperimentHTML();
+        elPanelBody.querySelectorAll('[data-meal]').forEach(btn => {
+          btn.addEventListener('click', () => {
+            state.meal = btn.dataset.meal;
+            renderPanel();
+          });
+        });
+        document.getElementById('btn-bile-toggle').addEventListener('click', () => {
+          state.bileOpen = !state.bileOpen;
+          updateTelemetryUI();
+          renderPanel();
+        });
+        document.getElementById('slider-acid').addEventListener('input', e => {
+          state.acidLevel = Number(e.target.value);
+          document.getElementById('lab-ph-readout').textContent = `pH ${getEffectivePh(STATIONS[2]).toFixed(1)}`;
+          document.getElementById('lab-readout-text').innerHTML = getLabReadout();
+          updateTelemetryUI();
+        });
+        document.getElementById('slider-peri').addEventListener('input', e => {
+          state.peristalsisSpeed = Number(e.target.value) / 10;
+          document.getElementById('lab-peri-readout').textContent = `${state.peristalsisSpeed.toFixed(1)}×`;
+        });
+        document.getElementById('lab-jump-stomach').addEventListener('click', () => jumpToStation(2));
+        document.getElementById('lab-jump-duo').addEventListener('click', () => jumpToStation(3));
+      } else {
+        elPanelBody.innerHTML = renderQuizHTML();
+        elPanelBody.querySelectorAll('[data-opt]').forEach(btn => {
+          btn.addEventListener('click', () => {
+            const chosen = Number(btn.dataset.opt);
+            const item = QUIZ_QUESTIONS[state.quizIdx];
+            state.quizAnswered = chosen;
+            if (chosen === item.ans) {
+              state.quizScore++;
+              state.quizStreak++;
+              playTone(620, 0.18, 'triangle', 0.06);
+              setTimeout(() => playTone(820, 0.22, 'triangle', 0.05), 110);
+            } else {
+              state.quizStreak = 0;
+              playTone(190, 0.22, 'sawtooth', 0.04);
+            }
+            renderPanel();
+          });
+        });
+        const nextBtn = document.getElementById('btn-quiz-next');
+        if (nextBtn) {
+          nextBtn.addEventListener('click', () => {
+            if (state.quizIdx >= QUIZ_QUESTIONS.length - 1) {
+              state.quizDone = true;
+            } else {
+              state.quizIdx++;
+              state.quizAnswered = null;
+              const targetSt = STATIONS.findIndex(s => s.id === QUIZ_QUESTIONS[state.quizIdx].stationId);
+              if (targetSt >= 0) jumpToStation(targetSt, false);
+            }
+            renderPanel();
+          });
+        }
+        const restartBtn = document.getElementById('btn-quiz-restart');
+        if (restartBtn) {
+          restartBtn.addEventListener('click', () => {
+            state.quizIdx = 0;
+            state.quizScore = 0;
+            state.quizStreak = 0;
+            state.quizAnswered = null;
+            state.quizDone = false;
+            jumpToStation(0, false);
+            renderPanel();
+          });
+        }
+      }
+    }
+
+    // =========================================================================
+    // 10. CONTROLS, CAMERA SWITCHING & NAVIGATION
+    // =========================================================================
+    function jumpToStation(idx, openExplore = false) {
+      idx = THREE.MathUtils.clamp(idx, 0, STATIONS.length - 1);
+      state.targetT = STATIONS[idx].tFocus;
+      state.playing = false;
+      updatePlayIcon();
+      if (openExplore) {
+        state.activeTab = 'explore';
+        setActiveTabButton('explore');
+      }
+      state.stationIdx = idx;
+      updateTelemetryUI();
+      showStationBanner(idx);
+      renderPanel();
+    }
+
+    function setCameraMode(mode) {
+      state.camMode = mode;
+      document.querySelectorAll('[data-cam]').forEach(b => b.classList.toggle('active', b.dataset.cam === mode));
+      const isOverview = mode === 'overview';
+      outerTractMesh.visible = isOverview;
+      innerTractMesh.visible = !isOverview;
+      accessoryGroup.visible = isOverview;
+      routeLine.visible = isOverview;
+      villiMesh.visible = !isOverview;
+      bileJetGroup.visible = !isOverview;
+      acidOrbGroup.visible = !isOverview;
+      elCockpit.classList.toggle('hidden', mode !== 'inside');
+      controls.enabled = isOverview;
+
+      if (isOverview) {
+        scene.fog = new THREE.FogExp2(0x091322, 0.0065);
+        scene.background = new THREE.Color(0x081322);
+        camera.up.set(0, 1, 0);
+        const xShift = (state.panelOpen && window.innerWidth > 820) ? 4.2 : 0.0;
+        controls.target.set(xShift, -0.4, 0);
+        camera.position.set(xShift, 0.4, 49);
+        controls.update();
+        submarine.scale.setScalar(2.15);
+        submarine.userData.coneMat.opacity = 0.0;
+      } else {
+        scene.fog = new THREE.FogExp2(STATIONS[state.stationIdx].fogColor, STATIONS[state.stationIdx].fogDensity);
+        submarine.scale.setScalar(mode === 'chase' ? 0.78 : 1.0);
+        submarine.userData.coneMat.opacity = 0.08;
+        state.lookYaw = 0;
+        state.lookPitch = 0;
+        if (mode === 'chase') {
+          const fBack = sampleFrame(Math.max(0.002, state.t - 0.015));
+          camera.position.copy(fBack.pos).addScaledVector(fBack.bin, Math.min(0.22, fBack.rad * 0.2));
+        }
+      }
+      updateOverviewPins();
+    }
+
+    function setActiveTabButton(tab) {
+      document.querySelectorAll('[data-tab]').forEach(b => b.classList.toggle('active', b.dataset.tab === tab));
+    }
+
+    function updatePlayIcon() {
+      document.getElementById('icon-play').style.display = state.playing ? 'none' : 'block';
+      document.getElementById('icon-pause').style.display = state.playing ? 'block' : 'none';
+    }
+
+    // Wire buttons
+    document.querySelectorAll('[data-cam]').forEach(btn => {
+      btn.addEventListener('click', () => setCameraMode(btn.dataset.cam));
+    });
+
+    document.querySelectorAll('[data-tab]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        state.activeTab = btn.dataset.tab;
+        setActiveTabButton(state.activeTab);
+        if (!state.panelOpen) {
+          state.panelOpen = true;
+          elPanel.classList.remove('collapsed');
+          document.getElementById('btn-panel').classList.add('active');
+        }
+        if (state.activeTab === 'quiz' && !state.quizDone) {
+          const stIdx = STATIONS.findIndex(s => s.id === QUIZ_QUESTIONS[state.quizIdx].stationId);
+          if (stIdx >= 0) {
+            state.targetT = STATIONS[stIdx].tFocus;
+            state.playing = false;
+            updatePlayIcon();
+          }
+        }
+        renderPanel();
+      });
+    });
+
+    document.getElementById('btn-lang').addEventListener('click', () => {
+      state.lang = state.lang === 'en' ? 'zh' : 'en';
+      renderStaticText();
+    });
+
+    document.getElementById('btn-panel').addEventListener('click', () => {
+      state.panelOpen = !state.panelOpen;
+      elPanel.classList.toggle('collapsed', !state.panelOpen);
+      document.getElementById('btn-panel').classList.toggle('active', state.panelOpen);
+    });
+
+    if (!state.panelOpen) {
+      elPanel.classList.add('collapsed');
+      document.getElementById('btn-panel').classList.remove('active');
+    }
+
+    document.getElementById('legend-toggle').addEventListener('click', () => {
+      document.getElementById('legend-card').classList.toggle('collapsed');
+    });
+
+    document.getElementById('btn-sound').addEventListener('click', () => {
+      ensureAudio();
+      state.soundOn = !state.soundOn;
+      document.getElementById('icon-sound-on').style.display = state.soundOn ? 'block' : 'none';
+      document.getElementById('icon-sound-off').style.display = state.soundOn ? 'none' : 'block';
+      document.getElementById('btn-sound').classList.toggle('active', state.soundOn);
+      if (state.soundOn) playTone(480, 0.14, 'sine', 0.05);
+    });
+
+    document.getElementById('btn-play').addEventListener('click', () => {
+      ensureAudio();
+      state.playing = !state.playing;
+      if (state.playing) state.targetT = null;
+      updatePlayIcon();
+    });
+
+    document.getElementById('btn-prev').addEventListener('click', () => jumpToStation(state.stationIdx - 1));
+    document.getElementById('btn-next').addEventListener('click', () => jumpToStation(state.stationIdx + 1));
+
+    document.getElementById('btn-speed').addEventListener('click', () => {
+      speedPtr = (speedPtr + 1) % SPEEDS.length;
+      state.speed = SPEEDS[speedPtr];
+      document.getElementById('btn-speed').textContent = state.speed.toFixed(1) + 'x';
+    });
+
+    // Hold-to-drive buttons for touch/mouse
+    function bindHold(id, dir) {
+      const el = document.getElementById(id);
+      const start = e => { e.preventDefault(); state.driveDir = dir; state.targetT = null; state.playing = false; updatePlayIcon(); };
+      const stop = () => { if (state.driveDir === dir) state.driveDir = 0; };
+      el.addEventListener('pointerdown', start);
+      window.addEventListener('pointerup', stop);
+      window.addEventListener('pointercancel', stop);
+    }
+    bindHold('btn-fwd', 1);
+    bindHold('btn-rev', -1);
+
+    elSlider.addEventListener('input', e => {
+      state.t = Number(e.target.value) / 1000;
+      state.targetT = null;
+      state.playing = false;
+      updatePlayIcon();
+    });
+
+    // Smooth look-around drag inside the submarine (pointer events work on iPad & mouse)
+    let isDraggingLook = false;
+    let lastPX = 0, lastPY = 0;
+    renderer.domElement.addEventListener('pointerdown', e => {
+      if (state.camMode === 'overview') return;
+      isDraggingLook = true;
+      lastPX = e.clientX;
+      lastPY = e.clientY;
+    });
+    window.addEventListener('pointermove', e => {
+      if (!isDraggingLook || state.camMode === 'overview') return;
+      const dx = e.clientX - lastPX;
+      const dy = e.clientY - lastPY;
+      lastPX = e.clientX;
+      lastPY = e.clientY;
+      state.lookYaw = THREE.MathUtils.clamp(state.lookYaw - dx * 0.0042, -0.78, 0.78);
+      state.lookPitch = THREE.MathUtils.clamp(state.lookPitch - dy * 0.0036, -0.52, 0.52);
+    });
+    window.addEventListener('pointerup', () => { isDraggingLook = false; });
+
+    // Keyboard shortcuts
+    window.addEventListener('keydown', e => {
+      if (e.target.tagName === 'INPUT') return;
+      if (e.code === 'Space') {
+        e.preventDefault();
+        state.playing = !state.playing;
+        if (state.playing) state.targetT = null;
+        updatePlayIcon();
+      } else if (e.key === 'ArrowUp' || e.key.toLowerCase() === 'w') {
+        state.driveDir = 1; state.targetT = null; state.playing = false; updatePlayIcon();
+      } else if (e.key === 'ArrowDown' || e.key.toLowerCase() === 's') {
+        state.driveDir = -1; state.targetT = null; state.playing = false; updatePlayIcon();
+      } else if (e.key.toLowerCase() === 'c') {
+        const order = ['inside', 'chase', 'overview'];
+        setCameraMode(order[(order.indexOf(state.camMode) + 1) % 3]);
+      } else if (e.key.toLowerCase() === 'l') {
+        document.getElementById('btn-panel').click();
+      } else if (e.key >= '1' && e.key <= '7') {
+        jumpToStation(Number(e.key) - 1);
+      }
+    });
+    window.addEventListener('keyup', e => {
+      if (['ArrowUp', 'ArrowDown', 'w', 's', 'W', 'S'].includes(e.key)) {
+        state.driveDir = 0;
+      }
+    });
+
+    // =========================================================================
+    // 11. ANIMATION LOOP (Three.js r188 Timer + setAnimationLoop)
+    // =========================================================================
+    const timer = new THREE.Timer();
+    timer.connect(document);
+
+    const targetFogColor = new THREE.Color();
+    const targetBgColor = new THREE.Color();
+    const targetLightColor = new THREE.Color();
+    const tempMat = new THREE.Object3D();
+    const subLookQuat = new THREE.Quaternion();
+    const subUpRef = new THREE.Vector3(0, 1, 0);
+    const camOffsetMat = new THREE.Matrix4();
+
+    function animate() {
+      timer.update();
+      const dt = Math.min(timer.getDelta(), 0.05);
+      const elapsed = timer.getElapsed();
+
+      // 1. Advance submarine along spline
+      if (state.targetT !== null) {
+        const diff = state.targetT - state.t;
+        if (Math.abs(diff) < 0.0012) {
+          state.t = state.targetT;
+          state.targetT = null;
+        } else {
+          state.t += diff * Math.min(1, dt * 4.2);
+        }
+      } else if (state.driveDir !== 0) {
+        state.t = THREE.MathUtils.clamp(state.t + state.driveDir * dt * 0.075 * state.speed, 0.005, 0.992);
+      } else if (state.playing) {
+        state.t += dt * 0.0175 * state.speed;
+        if (state.t > 0.992) state.t = 0.008; // smooth endless classroom tour loop!
+      }
+
+      // Update station detection
+      const curIdx = getStationAtT(state.t);
+      if (curIdx !== state.stationIdx) {
+        state.stationIdx = curIdx;
+        updateTelemetryUI();
+        showStationBanner(curIdx);
+        if (state.activeTab === 'explore') renderPanel();
+      }
+
+      elSlider.value = Math.round(state.t * 1000);
+      elDepthPct.textContent = `${Math.round(state.t * 100)}%`;
+
+      const curSt = STATIONS[state.stationIdx];
+
+      // 2. Smooth environment lighting & fog transitions per organ
+      if (state.camMode !== 'overview') {
+        targetFogColor.setHex(curSt.fogColor);
+        targetBgColor.setHex(curSt.fogColor).multiplyScalar(0.55);
+        scene.fog.color.lerp(targetFogColor, dt * 2.5);
+        scene.fog.density = THREE.MathUtils.lerp(scene.fog.density, curSt.fogDensity, dt * 2.0);
+        scene.background.lerp(targetBgColor, dt * 2.5);
+        targetLightColor.setHex(curSt.lightColor);
+        submarine.userData.headLight.color.lerp(targetLightColor, dt * 2.5);
+        hemiLight.intensity = THREE.MathUtils.lerp(hemiLight.intensity, curSt.ambientInt, dt * 2.0);
+      }
+
+      // 3. Position & orient submarine smoothly along spline
+      const fSub = sampleFrame(state.t);
+      const bobX = Math.sin(elapsed * 1.4) * 0.07;
+      const bobY = Math.cos(elapsed * 1.9) * 0.06;
+      submarine.position.copy(fSub.pos)
+        .addScaledVector(fSub.nor, bobX)
+        .addScaledVector(fSub.bin, bobY);
+
+      const fAhead = sampleFrame(Math.min(1, state.t + 0.025));
+      camOffsetMat.lookAt(fAhead.pos, submarine.position, Math.abs(fSub.tan.y) < 0.9 ? subUpRef : new THREE.Vector3(0, 0, 1));
+      subLookQuat.setFromRotationMatrix(camOffsetMat);
+      submarine.quaternion.slerp(subLookQuat, Math.min(1, dt * 6));
+
+      // Spin propellers & pulse beacon
+      const propSpeed = (state.playing || state.driveDir !== 0 || state.targetT !== null) ? 14 * state.speed : 3.5;
+      submarine.userData.props.forEach((p, idx) => {
+        p.rotation.z += dt * propSpeed * (idx === 0 ? 1 : -1);
+      });
+      submarine.userData.beacon.scale.setScalar(0.85 + 0.35 * Math.sin(elapsed * 5.0));
+
+      // Gentle return-to-center when not dragging look-around
+      if (!isDraggingLook && state.camMode !== 'overview') {
+        state.lookYaw *= 1 - dt * 1.4;
+        state.lookPitch *= 1 - dt * 1.4;
+      }
+
+      // 4. Camera placement
+      if (state.camMode === 'inside') {
+        submarine.visible = false;
+        const lookDist = 0.05;
+        const eyePos = submarine.position.clone().addScaledVector(fSub.tan, 0.38);
+        const targetPos = sampleFrame(Math.min(1, state.t + lookDist)).pos.clone();
+        const dir = targetPos.sub(eyePos).normalize();
+        // Apply subtle user look offset
+        dir.applyAxisAngle(fSub.bin, state.lookPitch * 0.7);
+        dir.applyAxisAngle(fSub.nor, state.lookYaw * 0.7);
+        camera.position.copy(eyePos);
+        camera.up.lerp(Math.abs(fSub.tan.y) < 0.85 ? subUpRef : fSub.bin, dt * 3.0).normalize();
+        camera.lookAt(eyePos.clone().addScaledVector(dir, 5.0));
+      } else if (state.camMode === 'chase') {
+        submarine.visible = true;
+        const fBack = sampleFrame(Math.max(0.002, state.t - 0.014));
+        const safeOff = Math.min(0.22, fBack.rad * 0.18);
+        const chasePos = fBack.pos.clone()
+          .addScaledVector(fBack.bin, safeOff)
+          .addScaledVector(fBack.nor, Math.sin(state.lookYaw) * Math.min(0.28, fBack.rad * 0.22));
+        camera.position.lerp(chasePos, Math.min(1, dt * 14));
+        camera.up.lerp(Math.abs(fSub.tan.y) < 0.85 ? subUpRef : fSub.bin, dt * 3.0).normalize();
+        const focus = submarine.position.clone().addScaledVector(fSub.tan, 0.95);
+        focus.addScaledVector(fSub.nor, -state.lookYaw * 0.7);
+        focus.addScaledVector(fSub.bin, state.lookPitch * 0.6);
+        camera.lookAt(focus);
+      } else {
+        submarine.visible = true;
+        camera.up.set(0, 1, 0);
+        controls.update();
+        updateOverviewPins();
+      }
+
+      // 5. Animate peristalsis squeeze waves in oesophagus & colon
+      periRings.forEach((ring, i) => {
+        const wave = ((ring.phase + elapsed * 0.22 * state.peristalsisSpeed) % 1);
+        const isOesRing = i < 4;
+        const tRing = isOesRing
+          ? THREE.MathUtils.lerp(0.115, 0.225, wave)
+          : THREE.MathUtils.lerp(0.75, 0.89, wave);
+        const fR = sampleFrame(tRing);
+        ring.mesh.position.copy(fR.pos);
+        ring.mesh.lookAt(fR.pos.clone().add(fR.tan));
+        const pulse = 0.82 + 0.14 * Math.sin(wave * Math.PI * 2);
+        ring.mesh.scale.setScalar(fR.rad * pulse);
+        ring.mesh.visible = state.camMode !== 'overview';
+      });
+
+      // 6. Bile jet visibility responds immediately to Lab toggle!
+      bileStream.visible = state.bileOpen && state.camMode !== 'overview';
+      if (bileStream.visible) {
+        bileStream.material.opacity = 0.28 + 0.16 * Math.sin(elapsed * 6.0);
+      }
+
+      // 7. Stomach acid glow bubbles respond to HCl slider
+      acidOrbGroup.visible = state.camMode !== 'overview' && state.acidLevel > 10;
+      acidOrbGroup.children.forEach(orb => {
+        orb.position.y = orb.userData.baseY + Math.sin(elapsed * 2.2 + orb.userData.phase) * 0.22;
+        orb.scale.setScalar(0.5 + (state.acidLevel / 100) * 0.7);
+      });
+
+      // 8. Swaying villi only updated when reasonably near small intestine (saves CPU on iPad!)
+      if (state.camMode !== 'overview' && state.t > 0.50 && state.t < 0.78) {
+        const qBase = new THREE.Quaternion();
+        const qSway = new THREE.Quaternion();
+        const upAxis = new THREE.Vector3(0, 1, 0);
+        const swayAxis = new THREE.Vector3(1, 0, 0);
+        for (let i = 0; i < VILLI_COUNT; i++) {
+          const vd = villiData[i];
+          tempMat.position.copy(vd.basePos);
+          qBase.setFromUnitVectors(upAxis, vd.inward);
+          qSway.setFromAxisAngle(swayAxis, Math.sin(elapsed * 2.4 + vd.phase) * 0.18);
+          tempMat.quaternion.copy(qBase).multiply(qSway);
+          tempMat.scale.set(vd.sc, vd.sc * 1.15, vd.sc);
+          tempMat.updateMatrix();
+          villiMesh.setMatrixAt(i, tempMat.matrix);
+        }
+        villiMesh.instanceMatrix.needsUpdate = true;
+      }
+
+      // 9. Flowing biological molecules, enzymes, bile droplets, HCl & H2O
+      for (let i = 0; i < PARTICLE_COUNT; i++) {
+        const p = pData[i];
+        p.t = (p.tBase + elapsed * p.speed * state.peristalsisSpeed * 0.55) % 1;
+        // Keep particle inside its organ band for clear educational storytelling
+        const stBand = STATIONS[getStationAtT(p.tBase)];
+        const localFrac = ((p.t - p.tBase + 1) % 1) % Math.max(0.06, stBand.tEnd - stBand.tStart);
+        const pt = stBand.tStart + (localFrac / Math.max(0.06, stBand.tEnd - stBand.tStart)) * (stBand.tEnd - stBand.tStart);
+        const fP = sampleFrame(THREE.MathUtils.clamp(pt, 0.01, 0.99));
+
+        const swirl = p.angle + elapsed * (p.kind === 'enzyme' ? 1.1 : 0.32);
+        let radDist = fP.rad * p.radFrac;
+        // Absorption visual cue: in ileum (glucose/amino) & colon (water), drift toward wall!
+        if ((p.kind === 'glucose' || p.kind === 'amino') && pt > 0.56 && pt < 0.73) {
+          radDist = fP.rad * (0.35 + 0.56 * (0.5 + 0.5 * Math.sin(elapsed * 2.0 + p.phase)));
+        } else if (p.kind === 'water' && pt > 0.75 && pt < 0.89) {
+          radDist = fP.rad * (0.4 + 0.54 * (0.5 + 0.5 * Math.sin(elapsed * 1.8 + p.phase)));
+        }
+
+        tempMat.position.copy(fP.pos)
+          .addScaledVector(fP.nor, Math.cos(swirl) * radDist)
+          .addScaledVector(fP.bin, Math.sin(swirl) * radDist);
+        tempMat.rotation.set(elapsed + p.phase, elapsed * 0.7, 0);
+        let sc = updateParticleAppearance(p, i, elapsed);
+        if (state.camMode === 'inside' && tempMat.position.distanceToSquared(camera.position) < 0.85) {
+          sc = 0.001;
+        }
+        tempMat.scale.setScalar(sc);
+        tempMat.updateMatrix();
+        molMesh.setMatrixAt(i, tempMat.matrix);
+      }
+      molMesh.instanceMatrix.needsUpdate = true;
+      if (molMesh.instanceColor) molMesh.instanceColor.needsUpdate = true;
+
+      renderer.render(scene, camera);
+    }
+
+    renderer.setAnimationLoop(animate);
+
+    // Handle Resize
+    window.addEventListener('resize', () => {
+      camera.aspect = window.innerWidth / window.innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(window.innerWidth, window.innerHeight);
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+      updateOverviewPins();
+    });
+
+    // Initial render of UI
+    updatePlayIcon();
+    renderStaticText();
+    showStationBanner(0);
+
+    // Expose clean QA / classroom inspection helper
+    window.__BIO_SUB__ = {
+      setStation: (idx) => jumpToStation(idx, true),
+      setCam: (m) => setCameraMode(m),
+      setLang: (l) => { state.lang = l; renderStaticText(); },
+      setTab: (tab) => { document.querySelector(`[data-tab="${tab}"]`).click(); },
+      setMeal: (m) => { state.meal = m; renderPanel(); },
+      setBile: (open) => { state.bileOpen = open; updateTelemetryUI(); renderPanel(); },
+      setAcid: (v) => { state.acidLevel = v; updateTelemetryUI(); renderPanel(); },
+      getState: () => ({ t: state.t, station: STATIONS[state.stationIdx].id, camMode: state.camMode, lang: state.lang }),
+      getStats: () => ({ calls: renderer.info.render.calls, triangles: renderer.info.render.triangles }),
+    };
+  </script>
+</body>
+</html>

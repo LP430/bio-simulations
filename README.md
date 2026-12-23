@@ -2,6 +2,12 @@
 
 Interactive, realistic, visually appealing 3D simulations and mini-games for teaching **HKDSE Biology** concepts, built with **Three.js**.
 
+## Simulations
+
+| Simulation | Curriculum Topic | Features |
+| --- | --- | --- |
+| [**Digestive Tract 3D Submarine Explorer**](digestive_tract_submarine.html) | Nutrition in Humans (Compulsory Part) | Pilot a 3D micro-submarine across all 7 stations (`Mouth` → `Rectum`) with `Inside`, `Sub Cam`, and `X-Ray Map` views; live pH meter, juices & enzyme equations; interactive `Lab` (meal presets, bile duct block, HCl & peristalsis sliders); 7-question HKDSE `Quiz`; bilingual `EN / 繁體中文` UI; optional Web Audio SFX. |
+
 ## Project-Scoped AI Agent Skills
 
 All Three.js, 3D visual, UI, game, and HKDSE Biology skills are installed **strictly inside this repository** under [`.agents/skills/`](.agents/skills/) — nothing is installed globally.
