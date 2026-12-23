@@ -1075,6 +1075,277 @@
       background: rgba(45, 212, 191, 0.16);
     }
 
+    /* CORNER MINI-MAP + BIO-SCANNER MISSIONS CARD */
+    .minimap-card {
+      border-radius: 15px;
+      padding: 9px 10px;
+      display: grid;
+      grid-template-columns: 74px 1fr;
+      gap: 9px;
+      align-items: center;
+    }
+    .minimap-svg-wrap {
+      position: relative;
+      width: 74px;
+      height: 122px;
+      border-radius: 11px;
+      background: rgba(3, 10, 22, 0.62);
+      border: 1px solid rgba(148, 209, 255, 0.14);
+      display: grid;
+      place-items: center;
+      overflow: hidden;
+    }
+    .minimap-svg-wrap svg { width: 70px; height: 118px; }
+    .mm-dot { cursor: pointer; transition: r 0.15s ease; }
+    .mm-dot:hover { filter: brightness(1.35); }
+    .mission-col {
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+      min-width: 0;
+    }
+    .mission-hdr {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 10px;
+      font-weight: 800;
+      letter-spacing: 0.05em;
+      text-transform: uppercase;
+      color: var(--accent-teal);
+    }
+    .mission-hdr span.count {
+      font-family: 'JetBrains Mono', monospace;
+      color: #fde68a;
+    }
+    .mission-bar {
+      height: 5px;
+      border-radius: 999px;
+      background: rgba(255,255,255,0.1);
+      overflow: hidden;
+    }
+    .mission-bar-fill {
+      height: 100%;
+      width: 0%;
+      border-radius: 999px;
+      background: linear-gradient(90deg, #38bdf8, #34d399);
+      transition: width 0.35s ease;
+    }
+    .mission-next {
+      font-size: 11px;
+      line-height: 1.32;
+      color: #e4f0fc;
+      font-weight: 600;
+    }
+    .mission-go-btn {
+      appearance: none;
+      border: 1px solid rgba(56, 189, 248, 0.38);
+      background: rgba(56, 189, 248, 0.14);
+      color: #7dd3fc;
+      font-family: inherit;
+      font-size: 10.5px;
+      font-weight: 700;
+      padding: 5px 8px;
+      border-radius: 8px;
+      cursor: pointer;
+      text-align: left;
+      transition: all 0.16s ease;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .mission-go-btn:hover { background: rgba(56, 189, 248, 0.28); color: #fff; }
+
+    /* BIO-SCANNER BUTTON & MISSION TOAST */
+    .scan-btn {
+      appearance: none;
+      border: 1px solid rgba(45, 212, 191, 0.45);
+      background: linear-gradient(135deg, rgba(14, 165, 233, 0.25), rgba(45, 212, 191, 0.25));
+      color: #99f6e4;
+      font-family: inherit;
+      font-size: 11px;
+      font-weight: 800;
+      height: 96px;
+      width: 44px;
+      border-radius: 13px;
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 4px;
+      touch-action: none;
+      transition: all 0.16s ease;
+    }
+    .scan-btn:hover { background: rgba(45, 212, 191, 0.35); color: #fff; }
+    .scan-btn.ready {
+      border-color: #fde047;
+      color: #fef08a;
+      background: linear-gradient(135deg, rgba(251, 191, 36, 0.36), rgba(45, 212, 191, 0.36));
+      box-shadow: 0 0 18px rgba(251, 191, 36, 0.48);
+      animation: scanPulse 1.1s ease-in-out infinite;
+    }
+    @keyframes scanPulse {
+      0%, 100% { transform: scale(1); }
+      50% { transform: scale(1.05); }
+    }
+
+    #mission-toast {
+      position: fixed;
+      top: calc(130px + var(--safe-top));
+      left: 50%;
+      transform: translate(-50%, -14px) scale(0.96);
+      z-index: 25;
+      max-width: 420px;
+      padding: 10px 16px;
+      border-radius: 16px;
+      border: 1px solid rgba(52, 211, 153, 0.55);
+      background: rgba(6, 28, 30, 0.90);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      box-shadow: 0 14px 36px rgba(0, 0, 0, 0.5), 0 0 24px rgba(52, 211, 153, 0.25);
+      color: #ecfdf5;
+      pointer-events: none;
+      opacity: 0;
+      transition: all 0.32s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    #mission-toast.show {
+      opacity: 1;
+      transform: translate(-50%, 0) scale(1);
+    }
+    #mission-toast.warn {
+      border-color: rgba(251, 113, 133, 0.6);
+      background: rgba(38, 10, 18, 0.92);
+      color: #fff1f2;
+    }
+    #mission-toast strong { display: block; font-size: 13px; color: #6ee7b7; margin-bottom: 2px; }
+    #mission-toast.warn strong { color: #fda4af; }
+    #mission-toast span { font-size: 11.8px; line-height: 1.4; display: block; }
+
+    /* IN-TUNNEL 3D LANDMARK TAGS & VILLUS PINS */
+    .tunnel-tag {
+      position: absolute;
+      transform: translate(-50%, -115%);
+      pointer-events: auto;
+      cursor: pointer;
+      padding: 4px 9px;
+      border-radius: 10px;
+      background: rgba(6, 15, 29, 0.78);
+      border: 1px solid rgba(125, 211, 252, 0.45);
+      color: #f0f9ff;
+      font-size: 11px;
+      font-weight: 700;
+      white-space: nowrap;
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      box-shadow: 0 4px 14px rgba(0,0,0,0.45);
+      transition: opacity 0.18s ease, border-color 0.16s ease;
+    }
+    .tunnel-tag:hover { border-color: #fde047; background: rgba(14, 116, 144, 0.92); }
+    .tunnel-tag.mission-beacon {
+      border-color: rgba(251, 191, 36, 0.8);
+      background: rgba(28, 20, 6, 0.86);
+      color: #fef08a;
+    }
+    .tunnel-tag.done {
+      border-color: rgba(52, 211, 153, 0.75);
+      background: rgba(6, 30, 24, 0.82);
+      color: #a7f3d0;
+    }
+    .tunnel-tag .tag-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      flex-shrink: 0;
+    }
+
+    /* VILLUS ZOOM CUTAWAY & ABSORPTION SORTING CARD */
+    #villus-card {
+      position: fixed;
+      left: calc(14px + var(--safe-left));
+      bottom: calc(92px + var(--safe-bottom));
+      width: 288px;
+      z-index: 19;
+      border-radius: 18px;
+      padding: 12px 13px;
+      transition: opacity 0.25s ease, transform 0.25s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    #villus-card.hidden {
+      opacity: 0;
+      pointer-events: none;
+      transform: translateY(16px);
+    }
+    .villus-hdr {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 8px;
+    }
+    .villus-hdr strong { font-size: 12.5px; color: #7dd3fc; font-weight: 800; }
+    .villus-hdr span { font-family: 'JetBrains Mono', monospace; font-size: 11px; color: var(--accent-teal); font-weight: 700; }
+    .sort-box {
+      margin-top: 9px;
+      padding-top: 9px;
+      border-top: 1px solid rgba(148, 209, 255, 0.15);
+    }
+    .sort-prompt {
+      font-size: 11.6px;
+      font-weight: 700;
+      color: #f8fafc;
+      margin-bottom: 7px;
+      line-height: 1.38;
+    }
+    .sort-btns {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 6px;
+    }
+    .sort-btn {
+      appearance: none;
+      border: 1px solid var(--border);
+      background: rgba(255,255,255,0.06);
+      color: var(--text);
+      font-family: inherit;
+      font-size: 11.2px;
+      font-weight: 700;
+      padding: 8px 6px;
+      border-radius: 10px;
+      cursor: pointer;
+      min-height: 40px;
+      transition: all 0.16s ease;
+    }
+    .sort-btn.cap:hover { border-color: #fb7185; background: rgba(244, 63, 94, 0.2); }
+    .sort-btn.lac:hover { border-color: #fbbf24; background: rgba(245, 158, 11, 0.2); }
+    .sort-feedback {
+      margin-top: 6px;
+      font-size: 11px;
+      line-height: 1.38;
+      color: #a7f3d0;
+    }
+    .sort-feedback.err { color: #fda4af; }
+
+    .villus-launch-btn {
+      width: 100%;
+      margin: 6px 0 10px;
+      appearance: none;
+      border: 1px solid rgba(45, 212, 191, 0.55);
+      background: linear-gradient(135deg, rgba(14, 165, 233, 0.22), rgba(45, 212, 191, 0.22));
+      color: #e0f2fe;
+      font-family: inherit;
+      font-size: 12.2px;
+      font-weight: 800;
+      padding: 10px 12px;
+      border-radius: 12px;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 7px;
+      transition: all 0.18s ease;
+    }
+    .villus-launch-btn:hover { background: linear-gradient(135deg, #38bdf8, #2dd4bf); color: #05131f; }
+
     /* Hint strip */
     #hint-chip {
       position: fixed;
@@ -1096,7 +1367,7 @@
     /* RESPONSIVE (iPad portrait & phones) */
     @media (max-width: 1024px) {
       #side-panel { width: 320px; }
-      #telemetry-strip { width: 192px; }
+      #telemetry-strip { width: 214px; }
       .brand-text span { display: none; }
       .st-pill { font-size: 10px; }
     }
@@ -1106,8 +1377,8 @@
       .brand-text h1 { font-size: 12px; }
       .top-center { order: 3; width: 100%; justify-content: center; }
       .seg-btn { flex: 1; justify-content: center; height: 36px; font-size: 11.5px; }
-      #telemetry-strip { top: calc(108px + var(--safe-top)); width: 158px; }
-      .legend-card { display: none; }
+      #telemetry-strip { top: calc(108px + var(--safe-top)); width: 168px; }
+      .legend-card, .minimap-card { display: none; }
       #pilot-pad {
         left: calc(10px + var(--safe-left));
         bottom: calc(122px + var(--safe-bottom));
@@ -1117,6 +1388,8 @@
       .joy-base { width: 82px; height: 82px; }
       .joy-thumb { width: 34px; height: 34px; margin: -17px 0 0 -17px; }
       .pilot-btn { width: 38px; height: 26px; font-size: 11px; }
+      .scan-btn { height: 82px; width: 38px; font-size: 10px; }
+      #villus-card { width: 244px; bottom: calc(120px + var(--safe-bottom)); }
       #side-panel {
         top: auto;
         left: calc(10px + var(--safe-left));
@@ -1164,9 +1437,17 @@
         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M3 6l6-3 6 3 6-3v15l-6 3-6-3-6 3V6Z"/><path d="M9 3v15M15 6v15"/></svg>
         <span data-i18n="camOverview">X-Ray Map</span>
       </button>
+      <button class="seg-btn" data-cam="villus" id="cam-villus">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M7 20V10a5 5 0 0 1 10 0v10"/><path d="M12 20V11"/><circle cx="12" cy="9" r="1.5"/></svg>
+        <span data-i18n="camVillus">Villus Zoom</span>
+      </button>
     </div>
 
     <div class="top-actions">
+      <button class="icon-pill active" id="btn-labels" title="Toggle 3D Labels">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M20.59 13.41 13.42 20.58a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82Z"/><circle cx="7" cy="7" r="1.5"/></svg>
+        <span data-i18n="labelsToggle">Tags</span>
+      </button>
       <button class="icon-pill" id="btn-sound" title="Toggle Sound">
         <svg id="icon-sound-on" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/></svg>
         <svg id="icon-sound-off" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" style="display:none"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><line x1="23" y1="9" x2="17" y2="15"/><line x1="17" y1="9" x2="23" y2="15"/></svg>
@@ -1179,7 +1460,7 @@
     </div>
   </header>
 
-  <!-- Left Live Telemetry & Legend -->
+  <!-- Left Live Telemetry, Corner Mini-Map, Missions & Legend -->
   <aside id="telemetry-strip">
     <div class="tele-card glass">
       <div class="tele-row">
@@ -1196,7 +1477,31 @@
       <div class="tele-status" id="tele-ph-label">Neutral</div>
     </div>
 
-    <div class="legend-card glass" id="legend-card">
+    <div class="minimap-card glass" id="minimap-card">
+      <div class="minimap-svg-wrap" title="Click any organ dot to jump">
+        <svg viewBox="0 0 70 118" aria-label="Digestive tract mini-map">
+          <!-- Soft human digestive silhouette path -->
+          <path id="mm-path" d="M 35 10 L 35 34 C 37 40, 52 40, 50 49 C 48 56, 32 55, 25 58 C 19 61, 21 68, 30 70 C 44 72, 46 80, 32 82 C 20 84, 24 91, 38 92 C 47 92, 46 87, 36 86 C 21 86, 15 84, 14 73 L 14 55 C 14 48, 56 48, 56 56 L 56 88 C 56 96, 40 99, 36 102 L 35 112"
+            fill="none" stroke="rgba(148,209,255,0.28)" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round"/>
+          <path d="M 35 10 L 35 34 C 37 40, 52 40, 50 49 C 48 56, 32 55, 25 58 C 19 61, 21 68, 30 70 C 44 72, 46 80, 32 82 C 20 84, 24 91, 38 92 C 47 92, 46 87, 36 86 C 21 86, 15 84, 14 73 L 14 55 C 14 48, 56 48, 56 56 L 56 88 C 56 96, 40 99, 36 102 L 35 112"
+            fill="none" stroke="rgba(56,189,248,0.65)" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+          <g id="mm-dots"></g>
+          <circle id="mm-sub-halo" cx="35" cy="12" r="7.5" fill="rgba(251,191,36,0.28)" />
+          <circle id="mm-sub" cx="35" cy="12" r="4" fill="#fbbf24" stroke="#ffffff" stroke-width="1.5" />
+        </svg>
+      </div>
+      <div class="mission-col">
+        <div class="mission-hdr">
+          <span data-i18n="missionTitle">Missions</span>
+          <span class="count" id="mission-count">0 / 6</span>
+        </div>
+        <div class="mission-bar"><div class="mission-bar-fill" id="mission-bar-fill"></div></div>
+        <div class="mission-next" id="mission-next-text">Scan teeth in Mouth</div>
+        <button class="mission-go-btn" id="btn-mission-go">→ Next Target</button>
+      </div>
+    </div>
+
+    <div class="legend-card glass collapsed" id="legend-card">
       <div class="legend-title" id="legend-toggle">
         <span data-i18n="legendTitle">3D Molecules & Fluids</span>
         <span>▾</span>
@@ -1212,6 +1517,12 @@
       <strong id="banner-title">Mouth</strong><br/>
       <small id="banner-sub">pH 6.8–7.4 · Saliva</small>
     </div>
+  </div>
+
+  <!-- Bio-Scanner / Mission Completion Toast -->
+  <div id="mission-toast" role="status" aria-live="polite">
+    <strong id="toast-title">Mission Complete!</strong>
+    <span id="toast-body">Scanned landmark.</span>
   </div>
 
   <!-- Right Sidebar Panel -->
@@ -1230,7 +1541,7 @@
     <div class="panel-body" id="panel-body"></div>
   </aside>
 
-  <!-- Free-Pilot Touch Joystick & Vertical Thrusters -->
+  <!-- Free-Pilot Touch Joystick, Vertical Thrusters & Bio-Scanner -->
   <div id="pilot-pad" class="glass" aria-label="Submarine Pilot Controls">
     <span class="pilot-meta" id="pilot-meta">Auto-Cruise</span>
     <div class="joy-base" id="joy-base" role="application" aria-label="Move submarine">
@@ -1246,9 +1557,23 @@
       <button class="pilot-btn" id="btn-center" title="Center in Lumen (R)" aria-label="Center">⌖</button>
       <button class="pilot-btn" id="btn-dive" title="Dive (Q)" aria-label="Dive">▼</button>
     </div>
+    <button class="scan-btn" id="btn-scan" title="Bio-Scan Nearby Landmark (F)" aria-label="Bio-Scan">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="2"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></svg>
+      <span data-i18n="scanBtn">Scan</span>
+    </button>
   </div>
 
-  <div id="hint-chip" data-i18n="hintChip">WASD / Arrows steer · Q/E dive/rise · Shift boost · Drag look · Space auto-cruise</div>
+  <!-- Villus Cutaway Slider & Absorption Sorting Mini-Game (only visible in Villus Zoom) -->
+  <div id="villus-card" class="glass hidden" aria-label="Villus Cutaway Controls">
+    <div class="villus-hdr">
+      <strong data-i18n="villusCutTitle">Single Villus Cutaway</strong>
+      <span id="villus-cut-pct">Cutaway 75%</span>
+    </div>
+    <input type="range" id="villus-cut-slider" min="0" max="100" value="75" aria-label="Villus X-Ray transparency" />
+    <div class="sort-box" id="villus-sort-box"></div>
+  </div>
+
+  <div id="hint-chip" data-i18n="hintChip">WASD / Arrows steer · Q/E dive/rise · F scan · Shift boost · Drag look</div>
 
   <!-- Bottom Navigation Dock -->
   <nav id="bottom-dock" class="glass">
@@ -1298,17 +1623,28 @@
         subtitle: 'HKDSE Biology · 3D Explorer',
         camChase: 'Sub Cam',
         camOverview: 'X-Ray Map',
+        camVillus: 'Villus Zoom',
+        labelsToggle: 'Tags',
         infoToggle: 'Info',
         envPh: 'Lumen pH',
         legendTitle: '3D Molecules & Fluids',
+        missionTitle: 'Missions',
+        missionAllDone: 'All 6 Bio-Missions Complete!',
+        missionGoNext: '→ Next Target',
+        missionReplay: '↻ Reset Missions',
+        scanBtn: 'Scan',
         tabExplore: 'Explore',
         tabLab: 'Lab',
         tabQuiz: 'Quiz',
-        hintChip: 'WASD / Arrows steer · Q/E dive/rise · Shift boost · Drag look · Space auto-cruise',
+        hintChip: 'WASD / Arrows steer · Q/E dive/rise · F scan · Shift boost · Drag look',
+        villusHint: 'Drag to orbit villus · Pinch/scroll zoom · Slide cutaway · Sort nutrients!',
         pilotBtn: 'Pilot',
         pilotModeLabel: 'Free Pilot',
         autoModeLabel: 'Auto-Cruise',
         boostLabel: 'BOOST ⚡',
+        villusCutTitle: 'Single Villus Cutaway',
+        villusOpenBtn: 'Enter 3D Single-Villus Cutaway',
+        villusBackBtn: '← Back to Submarine',
         secConditions: 'Environment & Secretions',
         secJuice: 'Juice / Source',
         secDigestion: 'Digestion & Reactions',
@@ -1322,6 +1658,10 @@
         lblMeal: 'Meal Composition',
         lblBile: 'Bile Duct (Gall Bladder → Duodenum)',
         lblBileSub: 'Test lipid emulsification effect',
+        lblMucus: 'Stomach Mucus Shield',
+        lblMucusSub: 'Protects wall from HCl & pepsin self-digestion',
+        lblIntact: 'INTACT',
+        lblDamaged: 'DAMAGED',
         lblAcid: 'Stomach HCl Secretion',
         lblAcidSub: 'Changes gastric pH & pepsin activity',
         lblPeristalsis: 'Peristalsis & Wave Speed',
@@ -1348,23 +1688,40 @@
         liver: 'Liver',
         gallBladder: 'Gall Bladder',
         pancreas: 'Pancreas',
+        sortCap: 'Blood Capillaries',
+        sortLac: 'Central Lacteal',
+        sortDone: '✓ Absorption Sorting Mastered! Glucose & amino acids → capillaries (hepatic portal vein); lipids → lacteal.',
+        sortRestart: 'Replay Sorting',
+        scanNothingTitle: 'No Target in Scanner Range',
+        scanNothingBody: 'Steer closer to a glowing amber beacon (or click "→ Next Target" on the mini-map).',
       },
       zh: {
         title: '消化道潛艇探險',
         subtitle: 'HKDSE 生物科 · 3D 互動模擬',
         camChase: '跟隨潛艇',
         camOverview: '透視總覽',
+        camVillus: '絨毛微觀',
+        labelsToggle: '標籤',
         infoToggle: '資料',
         envPh: '管腔 pH 值',
         legendTitle: '3D 分子與消化液',
+        missionTitle: '探險任務',
+        missionAllDone: '已完成全部 6 項生物任務！',
+        missionGoNext: '→ 前往下個目標',
+        missionReplay: '↻ 重置任務',
+        scanBtn: '掃描',
         tabExplore: '探索',
         tabLab: '實驗',
         tabQuiz: '測驗',
-        hintChip: 'WASD / 方向鍵駕駛 · Q/E 下潛上浮 · Shift 加速 · 拖曳環視 · 空白鍵自動巡航',
+        hintChip: 'WASD / 方向鍵駕駛 · Q/E 下潛上浮 · F 掃描 · Shift 加速 · 拖曳環視',
+        villusHint: '拖曳旋轉絨毛 · 縮放檢視 · 拖動剖面滑桿 · 體驗養分吸收分類！',
         pilotBtn: '駕駛',
         pilotModeLabel: '自由駕駛',
         autoModeLabel: '自動巡航',
         boostLabel: '加速推進 ⚡',
+        villusCutTitle: '單條小腸絨毛剖面',
+        villusOpenBtn: '進入 3D 單條絨毛微觀剖面',
+        villusBackBtn: '← 返回潛艇視角',
         secConditions: '環境條件與分泌物',
         secJuice: '消化液 / 分泌來源',
         secDigestion: '消化作用與酶促反應',
@@ -1378,6 +1735,10 @@
         lblMeal: '膳食成分',
         lblBile: '膽管（膽囊 → 十二指腸）',
         lblBileSub: '觀察乳化作用對脂質消化的影響',
+        lblMucus: '胃壁黏液保護層',
+        lblMucusSub: '防止鹽酸及胃蛋白酶自我消化胃壁',
+        lblIntact: '完整',
+        lblDamaged: '受損',
         lblAcid: '胃鹽酸 (HCl) 分泌',
         lblAcidSub: '影響胃內 pH 及胃蛋白酶活性',
         lblPeristalsis: '蠕動波速度',
@@ -1404,6 +1765,12 @@
         liver: '肝臟',
         gallBladder: '膽囊',
         pancreas: '胰臟',
+        sortCap: '微血管網',
+        sortLac: '中央乳糜管',
+        sortDone: '✓ 養分吸收路線滿分！葡萄糖與氨基酸 → 微血管（肝門靜脈）；脂質 → 乳糜管。',
+        sortRestart: '再玩一次',
+        scanNothingTitle: '掃描範圍內沒有目標',
+        scanNothingBody: '請駛近發光的金色任務信標（或按小地圖的「→ 前往下個目標」）。',
       }
     };
 
@@ -1857,25 +2224,129 @@
       }
     ];
 
+    const MISSIONS = [
+      {
+        id: 'teeth',
+        stationIdx: 0,
+        t: 0.030,
+        offset: [0.0, 0.35],
+        short: { en: 'Scan Teeth in Mouth', zh: '在口腔掃描牙齒' },
+        title: { en: 'Mission 1 · Teeth Mastication', zh: '任務 1 · 牙齒咀嚼' },
+        fact: {
+          en: 'Incisors cut, canines tear, premolars & molars crush food — increasing surface area for salivary amylase (Starch → Maltose)!',
+          zh: '門齒切斷、犬齒撕裂、前臼齒與臼齒磨碎食物，增加表面積以加速唾液澱粉酶（澱粉 → 麥芽糖）作用！'
+        }
+      },
+      {
+        id: 'peristalsis',
+        stationIdx: 1,
+        t: 0.165,
+        offset: [0.0, 0.0],
+        short: { en: 'Ride Peristalsis Wave', zh: '體驗食道蠕動波' },
+        title: { en: 'Mission 2 · Peristalsis Push', zh: '任務 2 · 食道蠕動推動' },
+        fact: {
+          en: 'Feel the wave push your submarine! Behind the bolus circular muscles contract; ahead of it circular muscles relax (no enzymes here).',
+          zh: '感受蠕動波推動潛艇！食團後方環肌收縮、前方環肌舒張，推動食團前進（食道不含消化酶）。'
+        }
+      },
+      {
+        id: 'mucus',
+        stationIdx: 2,
+        t: 0.305,
+        offset: [0.5, 0.1],
+        short: { en: 'Scan Stomach Mucus Shield', zh: '掃描胃壁黏液保護層' },
+        title: { en: 'Mission 3 · Gastric Mucus Shield', zh: '任務 3 · 胃黏液保護層' },
+        fact: {
+          en: 'Thick alkaline mucus coats the stomach wall so HCl (pH ~1.8) and pepsin digest food proteins without causing gastric ulcers!',
+          zh: '胃壁分泌厚實黏液保護自身，免受強酸（pH 約 1.8）與胃蛋白酶自我消化而引致胃潰瘍！'
+        }
+      },
+      {
+        id: 'bile',
+        stationIdx: 3,
+        t: 0.448,
+        offset: [0.15, 0.0],
+        short: { en: 'Emulsify Lipid in Duodenum', zh: '在十二指腸乳化大油滴' },
+        title: { en: 'Mission 4 · Bile Emulsification!', zh: '任務 4 · 膽汁乳化作用！' },
+        fact: {
+          en: 'BOOM! Bile salts (from liver, stored in gall bladder; NO enzymes) physically shattered the giant lipid globule into tiny droplets for lipase!',
+          zh: '成功乳化！膽汁（肝臟製造、膽囊貯存、不含酶）以物理方式把大油滴分散成微滴，大大增加脂肪酶作用面積！'
+        }
+      },
+      {
+        id: 'villus',
+        stationIdx: 4,
+        t: 0.640,
+        isVillus: true,
+        short: { en: 'Sort Nutrients in Villus Zoom', zh: '於絨毛微觀完成養分分類' },
+        title: { en: 'Mission 5 · Villus Absorption Routes', zh: '任務 5 · 絨毛吸收路線' },
+        fact: {
+          en: 'Glucose & amino acids enter blood capillaries (→ hepatic portal vein → liver). Recombined lipids enter the central lacteal!',
+          zh: '葡萄糖與氨基酸進入微血管（→ 肝門靜脈 → 肝臟）；重新合成的脂質則進入中央乳糜管！'
+        }
+      },
+      {
+        id: 'colon',
+        stationIdx: 5,
+        t: 0.820,
+        offset: [-0.35, 0.0],
+        short: { en: 'Scan Water Absorption in Colon', zh: '掃描大腸吸收剩餘水分' },
+        title: { en: 'Mission 6 · Colon Water Recovery', zh: '任務 6 · 大腸回收剩餘水分' },
+        fact: {
+          en: 'The colon absorbs REMAINING water by osmosis & mineral salts (most water was already absorbed in the small intestine!), plus Vitamin K bacteria.',
+          zh: '大腸藉滲透作用吸收「剩餘」水分與礦物質（大部分水分早已在小腸吸收！），共生菌並合成維他命 K。'
+        }
+      }
+    ];
+
+    const VILLUS_SORT_ITEMS = [
+      {
+        id: 'glucose',
+        target: 'cap',
+        color: '#38bdf8',
+        prompt: { en: '1/3 · Where does GLUCOSE enter after crossing the epithelium?', zh: '1/3 · 葡萄糖穿過單層上皮細胞後會進入哪裡？' },
+        ok: { en: 'Correct! Water-soluble glucose enters blood capillaries → hepatic portal vein → liver.', zh: '答對！水溶性的葡萄糖進入微血管網 → 肝門靜脈 → 肝臟。' },
+        bad: { en: 'Try again! Glucose is water-soluble — it goes into the blood capillaries, not the lacteal.', zh: '再試試！葡萄糖屬水溶性，會進入微血管而非乳糜管。' },
+      },
+      {
+        id: 'amino',
+        target: 'cap',
+        color: '#e879f9',
+        prompt: { en: '2/3 · Where do AMINO ACIDS enter inside the villus?', zh: '2/3 · 氨基酸會進入絨毛內的哪個構造？' },
+        ok: { en: 'Correct! Amino acids are absorbed into blood capillaries by diffusion & active transport.', zh: '答對！氨基酸藉擴散及主動轉運進入微血管網。' },
+        bad: { en: 'Not the lacteal! Amino acids are water-soluble and enter the blood capillaries.', zh: '不是乳糜管！氨基酸屬水溶性，會進入微血管網。' },
+      },
+      {
+        id: 'lipid',
+        target: 'lac',
+        color: '#fbbf24',
+        prompt: { en: '3/3 · Fatty acids + glycerol recombine into lipids — which vessel do they enter?', zh: '3/3 · 脂肪酸與甘油重新合成脂質後，主要進入哪條管道？' },
+        ok: { en: 'Correct! Recombined lipid droplets enter the central lacteal (lymphatic system)!', zh: '答對！重新合成的脂滴進入絨毛中央的「乳糜管」（淋巴系統）！' },
+        bad: { en: 'Remember HKDSE! Recombined lipids enter the central LACTEAL, not blood capillaries.', zh: '記住 HKDSE 重點！重新合成的脂質進入中央「乳糜管」，並非微血管。' },
+      }
+    ];
+
     // =========================================================================
     // 2. APPLICATION STATE
     // =========================================================================
     const state = {
       lang: 'en',
-      camMode: 'chase',    // 'chase' (third-person) | 'overview'
+      camMode: 'chase',    // 'chase' (third-person) | 'overview' | 'villus'
       activeTab: 'explore', // 'explore' | 'experiment' | 'quiz'
       t: 0.008,            // spline progress [0, 1]
       targetT: null,
       playing: true,
       speed: 1.0,          // 0.5 | 1.0 | 2.0
       driveDir: 0,         // -1 | 0 | 1 (manual hold buttons)
-      pilotOpen: true,     // show virtual joystick pad in Inside/Sub Cam modes
+      pilotOpen: true,     // show virtual joystick pad in Sub Cam mode
+      labelsOn: true,      // show 3D in-tunnel landmarks & villus/overview pins
       panelOpen: window.innerWidth > 820,
       soundOn: false,
       stationIdx: 0,
       lastBannerIdx: -1,
       meal: 'balanced',    // balanced | starch | protein | lipid
       bileOpen: true,
+      mucusIntact: true,   // stomach mucus shield lab toggle
       acidLevel: 100,      // 0..150 (%) -> affects stomach pH
       peristalsisSpeed: 1.0,
       lookYaw: 0,
@@ -1894,6 +2365,19 @@
       divePitch: 0,        // visual submarine pitch while rising/diving
       freeMode: false,     // true once student steers manually (auto-cruise off)
       keys: { fwd: false, rev: false, left: false, right: false, up: false, down: false },
+      // Bio-Scanner Missions & Villus Cutaway State
+      missionsDone: new Set(),
+      nearMissionId: null,
+      hoverScanTimer: 0,
+      scanPulse: 0,
+      bileEmulsified: false,
+      villusCut: 75,       // 0..100 cutaway openness
+      villusSortIdx: 0,
+      villusSortDone: false,
+      villusSortFeedback: '',
+      villusSortErr: false,
+      villusBurstKind: null,
+      villusBurstTimer: 0,
       quizIdx: 0,
       quizScore: 0,
       quizStreak: 0,
@@ -2629,6 +3113,7 @@
     }
 
     // --- 5d. Muscular Sphincter Rings (Cardiac, Pyloric, Anal) ---
+    const sphinctersGroup = new THREE.Group();
     const sphincterDefs = [
       { t: 0.228, color: 0xf472b6 },
       { t: 0.392, color: 0xfb923c },
@@ -2649,8 +3134,9 @@
       );
       ring.position.copy(f.pos);
       ring.lookAt(f.pos.clone().add(f.tan));
-      scene.add(ring);
+      sphinctersGroup.add(ring);
     });
+    scene.add(sphinctersGroup);
 
     // --- 5e. Lush Animated Instanced Villi Carpet in Small Intestine (t ∈ [0.54, 0.735]) ---
     const VILLI_COUNT = 600;
@@ -2834,7 +3320,20 @@
       trailLight.position.set(0, 0.2, -1.4);
       sub.add(trailLight);
 
-      sub.userData = { props, beacon, headLight, coneMat };
+      // Glowing Bio-Scanner pulse ring at front nose (+Z)
+      const scanRingMat = new THREE.MeshBasicMaterial({
+        color: 0x2dd4bf,
+        transparent: true,
+        opacity: 0.0,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false,
+        side: THREE.DoubleSide,
+      });
+      const scanRing = new THREE.Mesh(new THREE.RingGeometry(0.42, 0.58, 28), scanRingMat);
+      scanRing.position.set(0, 0, 0.85);
+      sub.add(scanRing);
+
+      sub.userData = { props, beacon, headLight, coneMat, scanRing, scanRingMat };
       return sub;
     }
 
@@ -2861,6 +3360,269 @@
       life: 0.9 + Math.random() * 0.55,
       scale: 0.5 + Math.random() * 0.85,
     }));
+
+    // =========================================================================
+    // 6b. 3D MISSION BEACONS & INTERACTIVE DUODENUM LIPID GLOBULE
+    // =========================================================================
+    const missionBeaconsGroup = new THREE.Group();
+    const missionBeacons = [];
+    const giantLipidGroup = new THREE.Group();
+    const emulsifiedDrops = [];
+
+    MISSIONS.forEach(m => {
+      if (m.isVillus) return;
+      const f = sampleFrame(m.t);
+      const upH = Math.abs(f.tan.y) < 0.85 ? new THREE.Vector3(0, 1, 0) : f.bin;
+      const rVec = new THREE.Vector3().crossVectors(f.tan, upH).normalize();
+      const uVec = new THREE.Vector3().crossVectors(rVec, f.tan).normalize();
+      const worldPos = f.pos.clone()
+        .addScaledVector(rVec, (m.offset?.[0] || 0) * f.rad * 0.45)
+        .addScaledVector(uVec, (m.offset?.[1] || 0) * f.rad * 0.45);
+
+      const grp = new THREE.Group();
+      grp.position.copy(worldPos);
+
+      // Glowing outer scanner halo
+      const ringMat = new THREE.MeshBasicMaterial({
+        color: 0xfbbf24,
+        transparent: true,
+        opacity: 0.72,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false,
+        side: THREE.DoubleSide,
+      });
+      const ring = new THREE.Mesh(new THREE.TorusGeometry(0.46, 0.045, 10, 28), ringMat);
+      ring.lookAt(worldPos.clone().add(f.tan));
+      grp.add(ring);
+
+      if (m.id === 'bile') {
+        // Giant golden lipid globule that shatters into 12 tiny emulsified droplets!
+        const bigLipid = new THREE.Mesh(
+          new THREE.IcosahedronGeometry(0.42, 2),
+          new THREE.MeshStandardMaterial({
+            color: 0xf59e0b,
+            emissive: 0x92400e,
+            emissiveIntensity: 0.45,
+            roughness: 0.22,
+            metalness: 0.08,
+          })
+        );
+        giantLipidGroup.add(bigLipid);
+
+        const dropGeo = new THREE.SphereGeometry(0.11, 10, 10);
+        const dropMat = new THREE.MeshStandardMaterial({
+          color: 0xfde047,
+          emissive: 0xca8a04,
+          emissiveIntensity: 0.4,
+          roughness: 0.25,
+        });
+        for (let k = 0; k < 12; k++) {
+          const drop = new THREE.Mesh(dropGeo, dropMat);
+          const phi = Math.acos(1 - (2 * (k + 0.5)) / 12);
+          const th = Math.PI * (1 + Math.sqrt(5)) * k;
+          const dir = new THREE.Vector3(Math.sin(phi) * Math.cos(th), Math.cos(phi), Math.sin(phi) * Math.sin(th));
+          drop.visible = false;
+          giantLipidGroup.add(drop);
+          emulsifiedDrops.push({ mesh: drop, dir, phase: k * 0.6 });
+        }
+        grp.add(giantLipidGroup);
+        missionBeacons.push({ id: m.id, t: m.t, pos: worldPos, grp, ring, ringMat, core: bigLipid, mission: m });
+      } else {
+        const coreMat = new THREE.MeshStandardMaterial({
+          color: 0xfde047,
+          emissive: 0xf59e0b,
+          emissiveIntensity: 0.85,
+          roughness: 0.2,
+          metalness: 0.35,
+        });
+        const core = new THREE.Mesh(new THREE.OctahedronGeometry(0.22, 0), coreMat);
+        grp.add(core);
+        missionBeacons.push({ id: m.id, t: m.t, pos: worldPos, grp, ring, ringMat, core, coreMat, mission: m });
+      }
+      missionBeaconsGroup.add(grp);
+    });
+    scene.add(missionBeaconsGroup);
+
+    // =========================================================================
+    // 6c. INTERACTIVE 3D SINGLE-VILLUS CUTAWAY STAGE (Villus Zoom Mode)
+    // =========================================================================
+    const villusStageGroup = new THREE.Group();
+    villusStageGroup.visible = false;
+
+    // Tissue base pedestal (intestinal mucosa floor)
+    const vBase = new THREE.Mesh(
+      new THREE.CylinderGeometry(3.4, 3.8, 0.9, 32),
+      new THREE.MeshStandardMaterial({ color: 0x8f3448, roughness: 0.55 })
+    );
+    vBase.position.y = -3.6;
+    villusStageGroup.add(vBase);
+
+    // Back 215-degree open cutaway of the 1-cell-thick columnar epithelium wall
+    const vBackWallMat = new THREE.MeshStandardMaterial({
+      color: 0xf293a3,
+      emissive: 0x451220,
+      emissiveIntensity: 0.24,
+      roughness: 0.38,
+      metalness: 0.04,
+      side: THREE.DoubleSide,
+    });
+    const vCylBack = new THREE.Mesh(
+      new THREE.CylinderGeometry(1.85, 2.05, 5.4, 32, 8, true, Math.PI * 0.42, Math.PI * 1.16),
+      vBackWallMat
+    );
+    vCylBack.position.y = -0.6;
+    const vDomeBack = new THREE.Mesh(
+      new THREE.SphereGeometry(1.85, 32, 18, Math.PI * 0.92, Math.PI * 1.16, 0, Math.PI * 0.5),
+      vBackWallMat
+    );
+    vDomeBack.position.y = 2.1;
+    villusStageGroup.add(vCylBack, vDomeBack);
+
+    // Front translucent X-Ray epithelium shell (controlled smoothly by Cutaway slider!)
+    const vFrontShellMat = new THREE.MeshPhysicalMaterial({
+      color: 0xffb3c1,
+      emissive: 0x4c1424,
+      emissiveIntensity: 0.16,
+      roughness: 0.22,
+      transparent: true,
+      opacity: 0.25,
+      depthWrite: false,
+      side: THREE.DoubleSide,
+    });
+    const vCylFront = new THREE.Mesh(
+      new THREE.CylinderGeometry(1.87, 2.07, 5.4, 28, 6, true, -Math.PI * 0.42, Math.PI * 0.84),
+      vFrontShellMat
+    );
+    vCylFront.position.y = -0.6;
+    const vDomeFront = new THREE.Mesh(
+      new THREE.SphereGeometry(1.87, 28, 14, Math.PI * 0.08, Math.PI * 0.84, 0, Math.PI * 0.5),
+      vFrontShellMat
+    );
+    vDomeFront.position.y = 2.1;
+    villusStageGroup.add(vCylFront, vDomeFront);
+
+    // Epithelial cell boundaries (single-cell-thick wall rings along cutaway rim!)
+    const cellBorderMat = new THREE.MeshStandardMaterial({ color: 0xfda4af, roughness: 0.4 });
+    for (let row = 0; row < 8; row++) {
+      const y = -2.85 + row * 0.68;
+      const r = THREE.MathUtils.lerp(2.04, 1.85, row / 7);
+      const cellRing = new THREE.Mesh(new THREE.TorusGeometry(r, 0.032, 6, 36, Math.PI * 1.16), cellBorderMat);
+      cellRing.rotation.x = Math.PI / 2;
+      cellRing.rotation.z = -Math.PI * 0.42;
+      cellRing.position.y = y;
+      villusStageGroup.add(cellRing);
+    }
+
+    // Brush-border Microvilli fringe around the outer epithelium surface (InstancedMesh)
+    const MICRO_COUNT = 220;
+    const microGeo = new THREE.CapsuleGeometry(0.032, 0.16, 3, 5);
+    microGeo.translate(0, 0.1, 0);
+    const microMat = new THREE.MeshStandardMaterial({ color: 0xffcad4, emissive: 0x5c1a2a, emissiveIntensity: 0.22, roughness: 0.45 });
+    const microMesh = new THREE.InstancedMesh(microGeo, microMat, MICRO_COUNT);
+    const mDummy = new THREE.Object3D();
+    for (let i = 0; i < MICRO_COUNT; i++) {
+      const isDome = i >= 165;
+      let pos, nrm;
+      if (!isDome) {
+        const row = i % 11;
+        const col = Math.floor(i / 11);
+        const angle = Math.PI * 0.42 + (col / 14) * Math.PI * 1.16;
+        const y = -2.9 + (row / 10) * 4.9;
+        const r = THREE.MathUtils.lerp(2.05, 1.86, row / 10);
+        pos = new THREE.Vector3(Math.sin(angle) * r, y, Math.cos(angle) * r);
+        nrm = new THREE.Vector3(Math.sin(angle), 0, Math.cos(angle)).normalize();
+      } else {
+        const k = i - 165;
+        const phi = 0.18 + ((k % 5) / 5) * 1.25;
+        const angle = Math.PI * 0.42 + (Math.floor(k / 5) / 10) * Math.PI * 1.16;
+        nrm = new THREE.Vector3(Math.sin(phi) * Math.sin(angle), Math.cos(phi), Math.sin(phi) * Math.cos(angle)).normalize();
+        pos = nrm.clone().multiplyScalar(1.86).add(new THREE.Vector3(0, 2.1, 0));
+      }
+      mDummy.position.copy(pos);
+      mDummy.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), nrm);
+      mDummy.updateMatrix();
+      microMesh.setMatrixAt(i, mDummy.matrix);
+    }
+    microMesh.instanceMatrix.needsUpdate = true;
+    villusStageGroup.add(microMesh);
+
+    // Central Lacteal (blind-ended golden-emerald lymphatic vessel right down the core!)
+    const lactealMat = new THREE.MeshPhysicalMaterial({
+      color: 0xd9f99d,
+      emissive: 0x3f6212,
+      emissiveIntensity: 0.45,
+      roughness: 0.22,
+      transparent: true,
+      opacity: 0.88,
+    });
+    const lactealShaft = new THREE.Mesh(new THREE.CapsuleGeometry(0.42, 4.6, 12, 20), lactealMat);
+    lactealShaft.position.set(0, -0.35, 0);
+    villusStageGroup.add(lactealShaft);
+
+    const lymphExit = new THREE.Mesh(
+      new THREE.TubeGeometry(new THREE.CatmullRomCurve3([
+        new THREE.Vector3(0, -2.7, 0),
+        new THREE.Vector3(0.4, -3.55, 0.2),
+        new THREE.Vector3(2.8, -3.55, 0.4),
+      ]), 18, 0.24, 10, false),
+      lactealMat
+    );
+    villusStageGroup.add(lymphExit);
+
+    // Rich Blood Capillary Network (Red Arteriole -> Looping Capillaries -> Blue Venule -> Hepatic Portal Vein!)
+    const artMat = new THREE.MeshStandardMaterial({ color: 0xef4444, emissive: 0x7f1d1d, emissiveIntensity: 0.42, roughness: 0.3 });
+    const veinMat = new THREE.MeshStandardMaterial({ color: 0x3b82f6, emissive: 0x1e3a8a, emissiveIntensity: 0.42, roughness: 0.3 });
+
+    const capLoop1 = new THREE.CatmullRomCurve3([
+      new THREE.Vector3(-2.6, -3.55, 0.2),
+      new THREE.Vector3(-1.35, -3.1, 0.3),
+      new THREE.Vector3(-1.32, -0.6, 0.52),
+      new THREE.Vector3(-1.18, 1.95, 0.36),
+      new THREE.Vector3(0.0, 2.95, 0.12),
+    ]);
+    const capLoop2 = new THREE.CatmullRomCurve3([
+      new THREE.Vector3(0.0, 2.95, 0.12),
+      new THREE.Vector3(1.18, 1.95, 0.36),
+      new THREE.Vector3(1.32, -0.6, 0.52),
+      new THREE.Vector3(1.35, -3.1, 0.3),
+      new THREE.Vector3(-0.9, -3.55, 0.8),
+      new THREE.Vector3(-3.0, -3.6, 1.15),
+    ]);
+    villusStageGroup.add(
+      new THREE.Mesh(new THREE.TubeGeometry(capLoop1, 36, 0.17, 10, false), artMat),
+      new THREE.Mesh(new THREE.TubeGeometry(capLoop2, 40, 0.18, 10, false), veinMat)
+    );
+    // Cross-anastomoses capillary rungs wrapping around the central lacteal
+    for (let rung = 0; rung < 5; rung++) {
+      const y = -2.1 + rung * 1.05;
+      const rungCurve = new THREE.CatmullRomCurve3([
+        new THREE.Vector3(-1.26, y, 0.45),
+        new THREE.Vector3(-0.55, y + 0.18, 1.05),
+        new THREE.Vector3(0.55, y - 0.14, 1.05),
+        new THREE.Vector3(1.26, y, 0.45),
+      ]);
+      const rungMat = rung % 2 === 0 ? artMat : veinMat;
+      villusStageGroup.add(new THREE.Mesh(new THREE.TubeGeometry(rungCurve, 18, 0.085, 8, false), rungMat));
+    }
+
+    // Animated Absorption Molecules inside Villus Zoom (Glucose, Amino Acids -> Capillaries; Lipids -> Lacteal)
+    const VMOL_COUNT = 54;
+    const vMolMesh = new THREE.InstancedMesh(
+      new THREE.IcosahedronGeometry(0.11, 1),
+      new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: 0x222222, roughness: 0.22 }),
+      VMOL_COUNT
+    );
+    vMolMesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+    const vMolData = Array.from({ length: VMOL_COUNT }, (_, i) => {
+      const kind = i < 20 ? 'glucose' : (i < 36 ? 'amino' : 'lipid');
+      return { kind, phase: (i / VMOL_COUNT) * Math.PI * 2, u: (i * 0.173) % 1, side: i % 2 === 0 ? -1 : 1 };
+    });
+    villusStageGroup.add(vMolMesh);
+
+    const villusKeyLight = new THREE.PointLight(0xfff5f5, 22, 26, 1.2);
+    villusKeyLight.position.set(3.5, 4.5, 6.5);
+    villusStageGroup.add(villusKeyLight);
+    scene.add(villusStageGroup);
 
     // =========================================================================
     // 7. INSTANCED LIVING MOLECULES, ENZYMES, BILE, HCl & WATER PARTICLES
@@ -2965,7 +3727,7 @@
     scene.add(overviewRim);
 
     // =========================================================================
-    // 8. 3D PIN LABELS (VISIBLE IN X-RAY OVERVIEW MODE)
+    // 8. 3D PIN LABELS (X-RAY MAP, IN-TUNNEL LANDMARKS & VILLUS CUTAWAY) + MINI-MAP
     // =========================================================================
     const labelsLayer = document.getElementById('labels-layer');
     const pinOffsets = {
@@ -2997,29 +3759,99 @@
       if (!def.accessory) {
         el.addEventListener('click', () => jumpToStation(def.stationIdx));
       } else {
-        el.addEventListener('click', () => jumpToStation(3)); // Duodenum!
+        el.addEventListener('click', () => jumpToStation(3));
       }
       labelsLayer.appendChild(el);
       return { def, el };
     });
 
+    // In-Tunnel 3D Landmark Callouts (visible in Sub Cam when near & ahead!)
+    function makeFramePos(t, offRight = 0, offUp = 0) {
+      const f = sampleFrame(t);
+      const uH = Math.abs(f.tan.y) < 0.85 ? new THREE.Vector3(0, 1, 0) : f.bin;
+      const rV = new THREE.Vector3().crossVectors(f.tan, uH).normalize();
+      const uV = new THREE.Vector3().crossVectors(rV, f.tan).normalize();
+      return f.pos.clone().addScaledVector(rV, offRight * f.rad).addScaledVector(uV, offUp * f.rad);
+    }
+
+    const tunnelLandmarks = [
+      { id: 'lm-incisors', t: 0.033, pos: makeFramePos(0.033, 0.0, 0.56), color: '#fff7ed', en: 'Incisors (Cut)', zh: '門齒（切斷）', missionId: 'teeth' },
+      { id: 'lm-molars', t: 0.044, pos: makeFramePos(0.044, -0.62, 0.25), color: '#fde68a', en: 'Molars (Grind)', zh: '臼齒（磨碎）', missionId: 'teeth' },
+      { id: 'lm-tongue', t: 0.041, pos: makeFramePos(0.041, 0.15, -0.52), color: '#fb7185', en: 'Tongue (Bolus)', zh: '舌頭（捲成食團）' },
+      { id: 'lm-uvula', t: 0.062, pos: makeFramePos(0.062, 0.0, 0.50), color: '#f472b6', en: 'Uvula', zh: '懸雍垂' },
+      { id: 'lm-peri', t: 0.165, pos: makeFramePos(0.165, 0.0, 0.05), color: '#fbbf24', en: '◎ Peristalsis Wave', zh: '◎ 食道蠕動波', missionId: 'peristalsis' },
+      { id: 'lm-cardiac', t: 0.228, pos: makeFramePos(0.228, 0.0, 0.42), color: '#f472b6', en: 'Cardiac Sphincter', zh: '賁門括約肌' },
+      { id: 'lm-mucus', t: 0.305, pos: makeFramePos(0.305, 0.25, 0.12), color: '#fbbf24', en: '◎ Gastric Mucus Shield', zh: '◎ 胃壁黏液層', missionId: 'mucus' },
+      { id: 'lm-pyloric', t: 0.392, pos: makeFramePos(0.392, 0.0, 0.40), color: '#fb923c', en: 'Pyloric Sphincter', zh: '幽門括約肌' },
+      { id: 'lm-bile', t: 0.448, pos: makeFramePos(0.448, 0.10, 0.05), color: '#34d399', en: '◎ Bile Jet & Lipid', zh: '◎ 膽管與大油滴', missionId: 'bile' },
+      { id: 'lm-villi', t: 0.635, pos: makeFramePos(0.635, 0.0, 0.35), color: '#38bdf8', en: 'Intestinal Villi (Tap to Zoom)', zh: '小腸絨毛（點擊微觀）', openVillus: true },
+      { id: 'lm-colon', t: 0.820, pos: makeFramePos(0.820, -0.18, 0.05), color: '#60a5fa', en: '◎ Water Absorption & Flora', zh: '◎ 水分吸收與益菌', missionId: 'colon' },
+      { id: 'lm-anus', t: 0.968, pos: makeFramePos(0.968, 0.0, 0.36), color: '#a78bfa', en: 'Anal Sphincter', zh: '肛門括約肌' },
+    ];
+
+    const tunnelTagEls = tunnelLandmarks.map(lm => {
+      const el = document.createElement('button');
+      el.className = 'tunnel-tag' + (lm.missionId ? ' mission-beacon' : '');
+      el.innerHTML = `<span class="tag-dot" style="background:${lm.color}"></span><span class="tag-lbl"></span>`;
+      el.style.display = 'none';
+      el.addEventListener('click', () => {
+        if (lm.openVillus) {
+          setCameraMode('villus');
+        } else if (lm.missionId) {
+          triggerMissionById(lm.missionId);
+        } else {
+          showToast(lm[state.lang], STATIONS[getStationAtT(lm.t)].role[state.lang]);
+        }
+      });
+      labelsLayer.appendChild(el);
+      return { lm, el };
+    });
+
+    // Single-Villus 3D Cutaway Pins (visible in Villus Zoom mode!)
+    const villusPins = [
+      { pos: new THREE.Vector3(-1.85, 2.85, 0.25), color: '#ffcad4', en: 'Microvilli (Brush Border)', zh: '微絨毛（增加表面積）' },
+      { pos: new THREE.Vector3(2.15, 1.35, 0.35),  color: '#fda4af', en: '1-Cell-Thick Epithelium', zh: '單層上皮細胞（縮短擴散距離）' },
+      { pos: new THREE.Vector3(-1.55, -0.35, 0.85), color: '#ef4444', en: 'Blood Capillaries (Glucose & Amino Acids)', zh: '微血管網（吸收葡萄糖及氨基酸）' },
+      { pos: new THREE.Vector3(0.0, 0.85, 0.65),   color: '#bef264', en: 'Central Lacteal (Lipids)', zh: '中央乳糜管（吸收重組脂質）' },
+      { pos: new THREE.Vector3(1.65, -2.35, 0.85), color: '#3b82f6', en: '→ Hepatic Portal Vein (to Liver)', zh: '→ 肝門靜脈（往肝臟）' },
+    ];
+    const villusPinEls = villusPins.map(vp => {
+      const el = document.createElement('div');
+      el.className = 'map-pin';
+      el.style.pointerEvents = 'none';
+      el.style.display = 'none';
+      el.innerHTML = `<span class="pin-dot" style="background:${vp.color}"></span><span class="pin-lbl"></span>`;
+      labelsLayer.appendChild(el);
+      return { vp, el };
+    });
+
+    const _projV = new THREE.Vector3();
+    const _camForward = new THREE.Vector3();
+    const _toLm = new THREE.Vector3();
+
     function updateOverviewPins() {
-      const show = state.camMode === 'overview';
-      labelsLayer.style.display = show ? 'block' : 'none';
-      if (!show) return;
+      const labelsEnabled = state.labelsOn;
+      labelsLayer.style.display = labelsEnabled ? 'block' : 'none';
+      if (!labelsEnabled) return;
 
       const w = window.innerWidth;
       const h = window.innerHeight;
-      const v = new THREE.Vector3();
+      const mode = state.camMode;
+
+      // 1. Overview pins
       pinEls.forEach(({ def, el }) => {
-        v.copy(def.pos).project(camera);
-        if (v.z > 1 || v.z < -1) {
+        if (mode !== 'overview') {
+          el.style.display = 'none';
+          return;
+        }
+        _projV.copy(def.pos).project(camera);
+        if (_projV.z > 1 || _projV.z < -1) {
           el.style.display = 'none';
           return;
         }
         el.style.display = 'flex';
-        el.style.left = ((v.x * 0.5 + 0.5) * w) + 'px';
-        el.style.top = ((-v.y * 0.5 + 0.5) * h) + 'px';
+        el.style.left = ((_projV.x * 0.5 + 0.5) * w) + 'px';
+        el.style.top = ((-_projV.y * 0.5 + 0.5) * h) + 'px';
         const lbl = el.querySelector('.pin-lbl');
         if (def.accessory) {
           lbl.textContent = UI_TEXT[state.lang][def.key];
@@ -3029,6 +3861,103 @@
           el.classList.toggle('active', def.stationIdx === state.stationIdx);
         }
       });
+
+      // 2. Villus cutaway pins
+      villusPinEls.forEach(({ vp, el }) => {
+        if (mode !== 'villus') {
+          el.style.display = 'none';
+          return;
+        }
+        _projV.copy(vp.pos).project(camera);
+        if (_projV.z > 1 || _projV.z < -1) {
+          el.style.display = 'none';
+          return;
+        }
+        el.style.display = 'flex';
+        el.style.left = ((_projV.x * 0.5 + 0.5) * w) + 'px';
+        el.style.top = ((-_projV.y * 0.5 + 0.5) * h) + 'px';
+        el.querySelector('.pin-lbl').textContent = vp[state.lang];
+      });
+
+      // 3. In-Tunnel 3D Landmark Callouts (Sub Cam: max 3 closest ahead!)
+      if (mode !== 'chase') {
+        tunnelTagEls.forEach(({ el }) => { el.style.display = 'none'; });
+        return;
+      }
+      camera.getWorldDirection(_camForward);
+      const candidates = [];
+      tunnelTagEls.forEach(item => {
+        const dtSpline = Math.abs(item.lm.t - state.t);
+        if (dtSpline > 0.085) {
+          item.el.style.display = 'none';
+          return;
+        }
+        _toLm.copy(item.lm.pos).sub(camera.position);
+        const dist = _toLm.length();
+        const dot = _toLm.dot(_camForward) / (dist || 1);
+        if (dist < 0.7 || dist > 10.5 || dot < 0.35) {
+          item.el.style.display = 'none';
+          return;
+        }
+        _projV.copy(item.lm.pos).project(camera);
+        if (_projV.z > 1 || _projV.z < -1 || Math.abs(_projV.x) > 0.92 || Math.abs(_projV.y) > 0.86) {
+          item.el.style.display = 'none';
+          return;
+        }
+        candidates.push({ item, dist, sx: (_projV.x * 0.5 + 0.5) * w, sy: (-_projV.y * 0.5 + 0.5) * h });
+      });
+      candidates.sort((a, b) => a.dist - b.dist);
+      candidates.forEach((c, idx) => {
+        if (idx >= 3) {
+          c.item.el.style.display = 'none';
+          return;
+        }
+        const el = c.item.el;
+        const lm = c.item.lm;
+        const isDone = lm.missionId && state.missionsDone.has(lm.missionId);
+        el.classList.toggle('done', Boolean(isDone));
+        el.style.display = 'flex';
+        el.style.left = c.sx + 'px';
+        el.style.top = c.sy + 'px';
+        const rawTxt = lm[state.lang];
+        el.querySelector('.tag-lbl').textContent = isDone ? rawTxt.replace('◎ ', '✓ ') : rawTxt;
+      });
+    }
+
+    // Build clickable SVG organ dots on the Corner Mini-Map
+    const elMmPath = document.getElementById('mm-path');
+    const elMmDots = document.getElementById('mm-dots');
+    const elMmSub = document.getElementById('mm-sub');
+    const elMmHalo = document.getElementById('mm-sub-halo');
+    const mmPathLen = elMmPath.getTotalLength ? elMmPath.getTotalLength() : 280;
+
+    function buildMiniMapDots() {
+      elMmDots.innerHTML = '';
+      STATIONS.forEach((s, i) => {
+        const pt = elMmPath.getPointAtLength(s.tFocus * mmPathLen);
+        const c = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
+        c.setAttribute('cx', pt.x.toFixed(1));
+        c.setAttribute('cy', pt.y.toFixed(1));
+        c.setAttribute('r', '3.1');
+        c.setAttribute('fill', s.phColor);
+        c.setAttribute('stroke', '#071324');
+        c.setAttribute('stroke-width', '1');
+        c.setAttribute('class', 'mm-dot');
+        c.addEventListener('click', () => {
+          if (state.camMode === 'villus') setCameraMode('chase');
+          jumpToStation(i);
+        });
+        elMmDots.appendChild(c);
+      });
+    }
+    buildMiniMapDots();
+
+    function updateMiniMapCursor() {
+      const pt = elMmPath.getPointAtLength(THREE.MathUtils.clamp(state.t, 0, 1) * mmPathLen);
+      elMmSub.setAttribute('cx', pt.x.toFixed(1));
+      elMmSub.setAttribute('cy', pt.y.toFixed(1));
+      elMmHalo.setAttribute('cx', pt.x.toFixed(1));
+      elMmHalo.setAttribute('cy', pt.y.toFixed(1));
     }
 
     // =========================================================================
@@ -3072,10 +4001,15 @@
         const k = el.dataset.i18n;
         if (t[k]) el.textContent = t[k];
       });
+      document.getElementById('hint-chip').textContent = state.camMode === 'villus' ? t.villusHint : t.hintChip;
+      document.getElementById('villus-cut-pct').textContent = (state.lang === 'en' ? 'Cutaway ' : '剖面 ') + state.villusCut + '%';
       buildStationPills();
       buildLegend();
       updateTelemetryUI();
+      updateMissionUI();
+      renderVillusSortUI();
       renderPanel();
+      updateOverviewPins();
     }
 
     function updateTelemetryUI() {
@@ -3176,6 +4110,13 @@
           <h3>★ ${t.secDse}</h3>
           <p>${st.dse[state.lang]}</p>
         </div>
+
+        ${st.id === 'ileum' ? `
+          <button class="villus-launch-btn" id="btn-open-villus">
+            <span>🔬</span>
+            <span>${state.camMode === 'villus' ? t.villusBackBtn : t.villusOpenBtn}</span>
+          </button>
+        ` : ''}
       `;
     }
 
@@ -3204,6 +4145,12 @@
         lines.push(lang === 'en'
           ? '• <b style="color:#fda4af">Bile Duct BLOCKED:</b> Large golden lipid globules stay big in the duodenum! Lipase surface area drops sharply.'
           : '• <b style="color:#fda4af">膽管阻塞：</b>十二指腸中的金色大油滴無法乳化變小！脂肪酶作用的表面積大減，脂質消化變慢。');
+      }
+
+      if (!state.mucusIntact && state.acidLevel > 35) {
+        lines.push(lang === 'en'
+          ? '• <b style="color:#fb7185">WARNING — Mucus Shield DAMAGED:</b> HCl & pepsin irritate and digest the stomach wall itself → risk of <b>gastric ulcer</b>!'
+          : '• <b style="color:#fb7185">警告——胃黏液保護層受損：</b>鹽酸及胃蛋白酶會直接侵蝕及消化胃壁自身，引致<b>胃潰瘍</b>！');
       }
 
       const stomPh = getEffectivePh(STATIONS[2]);
@@ -3245,6 +4192,16 @@
           </div>
           <button class="switch-btn ${state.bileOpen ? 'on' : 'blocked'}" id="btn-bile-toggle">
             ${state.bileOpen ? t.lblOpen : t.lblBlocked}
+          </button>
+        </div>
+
+        <div class="toggle-row">
+          <div>
+            <strong>${t.lblMucus}</strong>
+            <small>${t.lblMucusSub}</small>
+          </div>
+          <button class="switch-btn ${state.mucusIntact ? 'on' : 'blocked'}" id="btn-mucus-toggle">
+            ${state.mucusIntact ? t.lblIntact : t.lblDamaged}
           </button>
         </div>
 
@@ -3342,6 +4299,13 @@
     function renderPanel() {
       if (state.activeTab === 'explore') {
         elPanelBody.innerHTML = renderExploreHTML();
+        const villusBtn = document.getElementById('btn-open-villus');
+        if (villusBtn) {
+          villusBtn.addEventListener('click', () => {
+            setCameraMode(state.camMode === 'villus' ? 'chase' : 'villus');
+            renderPanel();
+          });
+        }
       } else if (state.activeTab === 'experiment') {
         elPanelBody.innerHTML = renderExperimentHTML();
         elPanelBody.querySelectorAll('[data-meal]').forEach(btn => {
@@ -3352,8 +4316,20 @@
         });
         document.getElementById('btn-bile-toggle').addEventListener('click', () => {
           state.bileOpen = !state.bileOpen;
+          if (!state.bileOpen) state.bileEmulsified = false;
           updateTelemetryUI();
           renderPanel();
+        });
+        document.getElementById('btn-mucus-toggle').addEventListener('click', () => {
+          state.mucusIntact = !state.mucusIntact;
+          renderPanel();
+          if (!state.mucusIntact && state.acidLevel > 35) {
+            showToast(
+              state.lang === 'en' ? '⚠ Gastric Ulcer Risk!' : '⚠ 胃潰瘍風險！',
+              state.lang === 'en' ? 'Without mucus, HCl & pepsin attack the stomach lining!' : '缺少黏液保護層，鹽酸與胃蛋白酶會直接侵蝕胃壁！',
+              true
+            );
+          }
         });
         document.getElementById('slider-acid').addEventListener('input', e => {
           state.acidLevel = Number(e.target.value);
@@ -3365,8 +4341,14 @@
           state.peristalsisSpeed = Number(e.target.value) / 10;
           document.getElementById('lab-peri-readout').textContent = `${state.peristalsisSpeed.toFixed(1)}×`;
         });
-        document.getElementById('lab-jump-stomach').addEventListener('click', () => jumpToStation(2));
-        document.getElementById('lab-jump-duo').addEventListener('click', () => jumpToStation(3));
+        document.getElementById('lab-jump-stomach').addEventListener('click', () => {
+          if (state.camMode === 'villus') setCameraMode('chase');
+          jumpToStation(2);
+        });
+        document.getElementById('lab-jump-duo').addEventListener('click', () => {
+          if (state.camMode === 'villus') setCameraMode('chase');
+          jumpToStation(3);
+        });
       } else {
         elPanelBody.innerHTML = renderQuizHTML();
         elPanelBody.querySelectorAll('[data-opt]').forEach(btn => {
@@ -3416,9 +4398,189 @@
     }
 
     // =========================================================================
+    // 9b. BIO-SCANNER MISSIONS, TOAST & VILLUS ABSORPTION SORTING MINI-GAME
+    // =========================================================================
+    const elMissionToast = document.getElementById('mission-toast');
+    const elToastTitle = document.getElementById('toast-title');
+    const elToastBody = document.getElementById('toast-body');
+    const elBtnScan = document.getElementById('btn-scan');
+    const elVillusCard = document.getElementById('villus-card');
+    const elVillusCutSlider = document.getElementById('villus-cut-slider');
+    const elVillusCutPct = document.getElementById('villus-cut-pct');
+    const elVillusSortBox = document.getElementById('villus-sort-box');
+    let toastTimer = null;
+
+    function showToast(title, body, isWarn = false) {
+      elToastTitle.textContent = title;
+      elToastBody.textContent = body;
+      elMissionToast.classList.toggle('warn', isWarn);
+      elMissionToast.classList.add('show');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => elMissionToast.classList.remove('show'), 4200);
+    }
+
+    function updateMissionUI() {
+      const t = UI_TEXT[state.lang];
+      const done = state.missionsDone.size;
+      const total = MISSIONS.length;
+      document.getElementById('mission-count').textContent = `${done} / ${total}`;
+      document.getElementById('mission-bar-fill').style.width = `${(done / total) * 100}%`;
+      const nextM = MISSIONS.find(m => !state.missionsDone.has(m.id));
+      document.getElementById('mission-next-text').textContent = nextM
+        ? nextM.short[state.lang]
+        : t.missionAllDone;
+      document.getElementById('btn-mission-go').textContent = nextM
+        ? t.missionGoNext
+        : t.missionReplay;
+
+      // Sync 3D mission beacon colors (amber = pending, emerald = completed)
+      missionBeacons.forEach(b => {
+        const isDone = state.missionsDone.has(b.id);
+        b.ringMat.color.setHex(isDone ? 0x34d399 : 0xfbbf24);
+        if (b.coreMat) {
+          b.coreMat.color.setHex(isDone ? 0x6ee7b7 : 0xfde047);
+          b.coreMat.emissive.setHex(isDone ? 0x059669 : 0xf59e0b);
+        }
+      });
+    }
+
+    function triggerMissionById(id) {
+      const m = MISSIONS.find(x => x.id === id);
+      if (!m) return;
+
+      // Special HKDSE gameplay mechanic: Bile duct must be OPEN to emulsify giant lipid globule!
+      if (id === 'bile' && !state.bileOpen) {
+        playTone(190, 0.22, 'sawtooth', 0.045);
+        showToast(
+          state.lang === 'en' ? '⚠ Bile Duct Blocked!' : '⚠ 膽管目前受阻！',
+          state.lang === 'en'
+            ? 'Open the Bile Duct in the Lab tab first so bile salts can emulsify this giant lipid globule!'
+            : '請先在「實驗」分頁開啟膽管，讓膽汁把這顆大油滴乳化成微小油滴！',
+          true
+        );
+        return;
+      }
+
+      if (id === 'bile') {
+        state.bileEmulsified = true;
+      }
+
+      const newlyDone = !state.missionsDone.has(id);
+      state.missionsDone.add(id);
+      state.scanPulse = 1.0;
+
+      ensureAudio();
+      playTone(newlyDone ? 560 : 480, 0.16, 'triangle', 0.055);
+      if (newlyDone) {
+        setTimeout(() => playTone(840, 0.22, 'triangle', 0.05), 105);
+      }
+
+      showToast(m.title[state.lang], m.fact[state.lang], false);
+      updateMissionUI();
+      updateOverviewPins();
+    }
+
+    function triggerBioScan() {
+      if (state.camMode !== 'chase') return;
+      state.scanPulse = 1.0;
+      ensureAudio();
+
+      if (state.nearMissionId) {
+        triggerMissionById(state.nearMissionId);
+        return;
+      }
+
+      // Allow re-scanning a completed beacon if right beside it
+      let closest = null;
+      let bestDist = 2.6;
+      for (const b of missionBeacons) {
+        const d = submarine.position.distanceTo(b.pos);
+        if (d < bestDist) {
+          bestDist = d;
+          closest = b;
+        }
+      }
+      if (closest) {
+        triggerMissionById(closest.id);
+      } else {
+        playTone(300, 0.12, 'sine', 0.035);
+        const t = UI_TEXT[state.lang];
+        showToast(t.scanNothingTitle, t.scanNothingBody, false);
+      }
+    }
+
+    function applyVillusCutaway(val) {
+      state.villusCut = THREE.MathUtils.clamp(Number(val), 0, 100);
+      elVillusCutSlider.value = String(state.villusCut);
+      elVillusCutPct.textContent = (state.lang === 'en' ? 'Cutaway ' : '剖面 ') + state.villusCut + '%';
+      const opacity = (1 - state.villusCut / 100) * 0.86;
+      vFrontShellMat.opacity = opacity;
+      vFrontShellMat.visible = state.villusCut < 98;
+    }
+
+    function renderVillusSortUI() {
+      const t = UI_TEXT[state.lang];
+      if (state.villusSortDone) {
+        elVillusSortBox.innerHTML = `
+          <div class="sort-feedback" style="margin-top:0;margin-bottom:8px;font-weight:700">${t.sortDone}</div>
+          <button class="mission-go-btn" id="btn-sort-restart" style="width:100%;text-align:center">↻ ${t.sortRestart}</button>
+        `;
+        document.getElementById('btn-sort-restart').addEventListener('click', () => {
+          state.villusSortIdx = 0;
+          state.villusSortDone = false;
+          state.villusSortFeedback = '';
+          state.villusSortErr = false;
+          renderVillusSortUI();
+        });
+        return;
+      }
+
+      const item = VILLUS_SORT_ITEMS[state.villusSortIdx];
+      elVillusSortBox.innerHTML = `
+        <div class="sort-prompt">
+          <span style="display:inline-block;width:8px;height:8px;border-radius:50%;background:${item.color};margin-right:6px;vertical-align:middle;box-shadow:0 0 8px ${item.color}"></span>
+          ${item.prompt[state.lang]}
+        </div>
+        <div class="sort-btns">
+          <button class="sort-btn cap" data-sort="cap">🩸 ${t.sortCap}</button>
+          <button class="sort-btn lac" data-sort="lac">🟡 ${t.sortLac}</button>
+        </div>
+        ${state.villusSortFeedback ? `<div class="sort-feedback ${state.villusSortErr ? 'err' : ''}">${state.villusSortFeedback}</div>` : ''}
+      `;
+
+      elVillusSortBox.querySelectorAll('[data-sort]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const pick = btn.dataset.sort;
+          ensureAudio();
+          if (pick === item.target) {
+            state.villusBurstKind = item.id;
+            state.villusBurstTimer = 1.8;
+            state.villusSortFeedback = item.ok[state.lang];
+            state.villusSortErr = false;
+            state.villusSortIdx++;
+            playTone(620, 0.16, 'triangle', 0.055);
+            setTimeout(() => playTone(860, 0.2, 'triangle', 0.045), 100);
+            if (state.villusSortIdx >= VILLUS_SORT_ITEMS.length) {
+              state.villusSortDone = true;
+              triggerMissionById('villus');
+            }
+          } else {
+            state.villusSortFeedback = item.bad[state.lang];
+            state.villusSortErr = true;
+            playTone(185, 0.2, 'sawtooth', 0.04);
+          }
+          renderVillusSortUI();
+        });
+      });
+    }
+
+    // =========================================================================
     // 10. CONTROLS, CAMERA SWITCHING & NAVIGATION
     // =========================================================================
     function jumpToStation(idx, openExplore = false) {
+      if (state.camMode === 'villus') {
+        setCameraMode('chase');
+      }
       idx = THREE.MathUtils.clamp(idx, 0, STATIONS.length - 1);
       state.targetT = STATIONS[idx].tFocus;
       state.playing = false;
@@ -3440,14 +4602,14 @@
     const elJoyThumb = document.getElementById('joy-thumb');
 
     function updatePilotPadVisibility() {
-      const show = state.pilotOpen && state.camMode !== 'overview';
+      const show = state.pilotOpen && state.camMode === 'chase';
       elPilotPad.classList.toggle('hidden', !show);
       elBtnPilot.classList.toggle('active', state.pilotOpen);
     }
 
     function updatePilotMeta() {
       const t = UI_TEXT[state.lang];
-      if (state.boost && !state.playing && state.camMode !== 'overview') {
+      if (state.boost && !state.playing && state.camMode === 'chase') {
         elPilotMeta.textContent = t.boostLabel;
         elPilotMeta.classList.add('boost');
       } else {
@@ -3476,21 +4638,60 @@
     }
 
     function setCameraMode(mode) {
-      const normalized = mode === 'overview' ? 'overview' : 'chase';
+      const normalized = mode === 'overview' ? 'overview' : (mode === 'villus' ? 'villus' : 'chase');
       state.camMode = normalized;
       document.querySelectorAll('[data-cam]').forEach(b => b.classList.toggle('active', b.dataset.cam === normalized));
+
       const isOverview = normalized === 'overview';
+      const isVillus = normalized === 'villus';
+      const isChase = normalized === 'chase';
+
+      villusStageGroup.visible = isVillus;
+      elVillusCard.classList.toggle('hidden', !isVillus);
+
       outerTractMesh.visible = isOverview;
-      innerTractMesh.visible = !isOverview;
+      innerTractMesh.visible = isChase;
       accessoryGroup.visible = isOverview;
       routeLine.visible = isOverview;
-      villiMesh.visible = !isOverview;
-      bileJetGroup.visible = !isOverview;
-      acidOrbGroup.visible = !isOverview;
-      bubbleMesh.visible = true;
-      controls.enabled = isOverview;
+      mouthGroup.visible = !isVillus;
+      villiMesh.visible = isChase;
+      bileJetGroup.visible = isChase;
+      acidOrbGroup.visible = isChase && state.acidLevel > 10;
+      sphinctersGroup.visible = !isVillus;
+      molMesh.visible = !isVillus;
+      bubbleMesh.visible = !isVillus;
+      submarine.visible = !isVillus;
+      missionBeaconsGroup.visible = isChase;
+      periRings.forEach(r => { r.mesh.visible = isChase; });
 
-      if (isOverview) {
+      controls.enabled = isOverview || isVillus;
+
+      const t = UI_TEXT[state.lang];
+      document.getElementById('hint-chip').textContent = isVillus ? t.villusHint : t.hintChip;
+
+      if (isVillus) {
+        controls.minDistance = 4.5;
+        controls.maxDistance = 18;
+        scene.fog = new THREE.FogExp2(0x071220, 0.012);
+        scene.background = new THREE.Color(0x071220);
+        camera.up.set(0, 1, 0);
+        camera.fov = 54;
+        camera.updateProjectionMatrix();
+        const xShift = (state.panelOpen && window.innerWidth > 820) ? 1.3 : 0.0;
+        controls.target.set(xShift, -0.35, 0);
+        camera.position.set(xShift, 0.75, 10.6);
+        controls.update();
+        applyVillusCutaway(state.villusCut);
+        renderVillusSortUI();
+        // Sync sidebar to Ileum (Station 5) so Villi adaptations match the 3D cutaway
+        if (state.stationIdx !== 4) {
+          state.stationIdx = 4;
+          updateTelemetryUI();
+          if (state.activeTab === 'explore') renderPanel();
+        }
+      } else if (isOverview) {
+        controls.minDistance = 12;
+        controls.maxDistance = 76;
         scene.fog = new THREE.FogExp2(0x091322, 0.0065);
         scene.background = new THREE.Color(0x081322);
         camera.up.set(0, 1, 0);
@@ -3506,6 +4707,8 @@
         scene.fog = new THREE.FogExp2(STATIONS[state.stationIdx].fogColor, STATIONS[state.stationIdx].fogDensity);
         submarine.scale.setScalar(0.78);
         submarine.userData.coneMat.opacity = 0.08;
+        camera.fov = 64;
+        camera.updateProjectionMatrix();
         state.lookYaw = 0;
         state.lookPitch = 0;
         const fBack = sampleFrame(Math.max(0.002, state.t - 0.0155));
@@ -3537,6 +4740,51 @@
       btn.addEventListener('click', () => setCameraMode(btn.dataset.cam));
     });
 
+    document.getElementById('btn-labels').addEventListener('click', () => {
+      state.labelsOn = !state.labelsOn;
+      document.getElementById('btn-labels').classList.toggle('active', state.labelsOn);
+      updateOverviewPins();
+    });
+
+    elBtnScan.addEventListener('click', () => triggerBioScan());
+
+    elVillusCutSlider.addEventListener('input', e => {
+      applyVillusCutaway(e.target.value);
+    });
+
+    document.getElementById('btn-mission-go').addEventListener('click', () => {
+      const nextM = MISSIONS.find(m => !state.missionsDone.has(m.id));
+      if (!nextM) {
+        // Reset all 6 missions for classroom replay
+        state.missionsDone.clear();
+        state.bileEmulsified = false;
+        state.villusSortIdx = 0;
+        state.villusSortDone = false;
+        state.villusSortFeedback = '';
+        state.villusSortErr = false;
+        updateMissionUI();
+        renderVillusSortUI();
+        updateOverviewPins();
+        showToast(
+          state.lang === 'en' ? 'Missions Reset!' : '任務已重置！',
+          state.lang === 'en' ? 'Ready for a fresh voyage through all 6 HKDSE bio-missions.' : '準備好再次挑戰全部 6 項 HKDSE 生物探險任務！'
+        );
+        return;
+      }
+      if (nextM.isVillus) {
+        setCameraMode('villus');
+      } else {
+        if (state.camMode === 'villus') setCameraMode('chase');
+        state.targetT = Math.max(0.008, nextM.t - 0.012);
+        state.playing = false;
+        updatePlayIcon();
+        state.stationIdx = nextM.stationIdx;
+        updateTelemetryUI();
+        showStationBanner(nextM.stationIdx);
+        renderPanel();
+      }
+    });
+
     document.querySelectorAll('[data-tab]').forEach(btn => {
       btn.addEventListener('click', () => {
         state.activeTab = btn.dataset.tab;
@@ -3549,6 +4797,7 @@
         if (state.activeTab === 'quiz' && !state.quizDone) {
           const stIdx = STATIONS.findIndex(s => s.id === QUIZ_QUESTIONS[state.quizIdx].stationId);
           if (stIdx >= 0) {
+            if (state.camMode === 'villus') setCameraMode('chase');
             state.targetT = STATIONS[stIdx].tFocus;
             state.playing = false;
             updatePlayIcon();
@@ -3590,6 +4839,7 @@
 
     document.getElementById('btn-play').addEventListener('click', () => {
       ensureAudio();
+      if (state.camMode === 'villus') setCameraMode('chase');
       state.playing = !state.playing;
       if (state.playing) {
         state.targetT = null;
@@ -3615,7 +4865,12 @@
     // Hold-to-drive buttons for touch/mouse
     function bindHold(id, dir) {
       const el = document.getElementById(id);
-      const start = e => { e.preventDefault(); state.driveDir = dir; enterFreePilot(); };
+      const start = e => {
+        e.preventDefault();
+        if (state.camMode === 'villus') setCameraMode('chase');
+        state.driveDir = dir;
+        enterFreePilot();
+      };
       const stop = () => { if (state.driveDir === dir) state.driveDir = 0; };
       el.addEventListener('pointerdown', start);
       window.addEventListener('pointerup', stop);
@@ -3694,6 +4949,7 @@
     });
 
     elSlider.addEventListener('input', e => {
+      if (state.camMode === 'villus') setCameraMode('chase');
       state.t = Number(e.target.value) / 1000;
       state.targetT = null;
       state.playing = false;
@@ -3701,17 +4957,17 @@
       updatePlayIcon();
     });
 
-    // Smooth look-around drag inside the submarine (pointer events work on iPad & mouse)
+    // Smooth look-around drag in Sub Cam (pointer events work on iPad & mouse)
     let isDraggingLook = false;
     let lastPX = 0, lastPY = 0;
     renderer.domElement.addEventListener('pointerdown', e => {
-      if (state.camMode === 'overview') return;
+      if (state.camMode !== 'chase') return;
       isDraggingLook = true;
       lastPX = e.clientX;
       lastPY = e.clientY;
     });
     window.addEventListener('pointermove', e => {
-      if (!isDraggingLook || state.camMode === 'overview') return;
+      if (!isDraggingLook || state.camMode !== 'chase') return;
       const dx = e.clientX - lastPX;
       const dy = e.clientY - lastPY;
       lastPX = e.clientX;
@@ -3721,15 +4977,17 @@
     });
     window.addEventListener('pointerup', () => { isDraggingLook = false; });
     renderer.domElement.addEventListener('dblclick', () => {
-      if (state.camMode !== 'overview') centerSubmarine();
+      if (state.camMode === 'chase') centerSubmarine();
     });
 
-    // Full Keyboard Flight Controls (WASD / Arrows / Q-E Dive-Rise / Shift Boost / R Center / Space Auto-Cruise)
+    // Full Keyboard Flight Controls (WASD / Arrows / Q-E Dive-Rise / F Scan / Shift Boost / R Center / Space Auto-Cruise)
+    const CAM_ORDER = ['chase', 'overview', 'villus'];
     window.addEventListener('keydown', e => {
       if (e.target.tagName === 'INPUT') return;
       const k = e.key.toLowerCase();
       if (e.code === 'Space') {
         e.preventDefault();
+        if (state.camMode === 'villus') setCameraMode('chase');
         state.playing = !state.playing;
         if (state.playing) {
           state.targetT = null;
@@ -3758,13 +5016,16 @@
       } else if (k === 'q') {
         state.keys.down = true;
         enterFreePilot();
+      } else if (k === 'f') {
+        triggerBioScan();
       } else if (k === 'shift') {
         state.boost = true;
         updatePilotMeta();
       } else if (k === 'r') {
         centerSubmarine();
       } else if (k === 'c') {
-        setCameraMode(state.camMode === 'overview' ? 'chase' : 'overview');
+        const nextIdx = (CAM_ORDER.indexOf(state.camMode) + 1) % CAM_ORDER.length;
+        setCameraMode(CAM_ORDER[nextIdx]);
       } else if (k === 'l') {
         document.getElementById('btn-panel').click();
       } else if (e.key >= '1' && e.key <= '7') {
@@ -3804,6 +5065,7 @@
     const targetFogColor = new THREE.Color();
     const targetBgColor = new THREE.Color();
     const targetLightColor = new THREE.Color();
+    const zeroColor = new THREE.Color(0x000000);
     const tempMat = new THREE.Object3D();
     const subLookQuat = new THREE.Quaternion();
     const subBankQuat = new THREE.Quaternion();
@@ -3816,6 +5078,7 @@
     const worldForwardAxis = new THREE.Vector3(0, 0, 1);
     const worldRightAxis = new THREE.Vector3(1, 0, 0);
     const rearWorldPos = new THREE.Vector3();
+    const vMolPos = new THREE.Vector3();
     let bubbleEmitTimer = 0;
     let bubbleCursor = 0;
 
@@ -3823,6 +5086,83 @@
       timer.update();
       const dt = Math.min(timer.getDelta(), 0.05);
       const elapsed = timer.getElapsed();
+
+      updateMiniMapCursor();
+
+      // Dedicated lightweight 60fps loop for Single-Villus Cutaway Zoom Mode!
+      if (state.camMode === 'villus') {
+        villusStageGroup.rotation.y = Math.sin(elapsed * 0.35) * 0.075;
+        if (state.villusBurstTimer > 0) {
+          state.villusBurstTimer = Math.max(0, state.villusBurstTimer - dt);
+        }
+
+        for (let i = 0; i < VMOL_COUNT; i++) {
+          const m = vMolData[i];
+          const isBurst = state.villusBurstTimer > 0 && state.villusBurstKind === m.kind;
+          m.u = (m.u + dt * (isBurst ? 0.34 : 0.15)) % 1;
+          let sc = isBurst ? 1.45 : 0.95;
+
+          if (m.kind === 'glucose' || m.kind === 'amino') {
+            tmpColor.setHex(m.kind === 'glucose' ? 0x38bdf8 : 0xe879f9);
+            if (m.u < 0.34) {
+              // Diffuse across 1-cell-thick epithelium into blood capillaries
+              const k = m.u / 0.34;
+              const y = -1.6 + ((i * 0.41) % 3.6);
+              const r = THREE.MathUtils.lerp(2.65, 1.32, k);
+              const ang = (m.side < 0 ? -Math.PI * 0.35 : Math.PI * 0.35) + Math.sin(m.phase) * 0.35;
+              vMolPos.set(Math.sin(ang) * r, y, Math.cos(ang) * r * 0.65);
+            } else {
+              // Flow along capillary network toward Hepatic Portal Vein
+              const k = (m.u - 0.34) / 0.66;
+              const curve = m.side < 0 ? capLoop1 : capLoop2;
+              curve.getPoint(k, vMolPos);
+            }
+          } else {
+            // Fatty acids + glycerol cross epithelium, recombine into lipid droplets & descend Central Lacteal!
+            tmpColor.setHex(0xfbbf24);
+            if (m.u < 0.38) {
+              const k = m.u / 0.38;
+              const y = -0.8 + ((i * 0.53) % 2.8);
+              const r = THREE.MathUtils.lerp(2.55, 0.22, k);
+              const ang = (m.side < 0 ? -0.45 : 0.45) + Math.cos(m.phase) * 0.25;
+              vMolPos.set(Math.sin(ang) * r, y, Math.cos(ang) * r * 0.6);
+              sc *= THREE.MathUtils.lerp(0.75, 1.25, k);
+            } else {
+              const k = (m.u - 0.38) / 0.62;
+              if (k < 0.72) {
+                const tk = k / 0.72;
+                vMolPos.set(
+                  Math.sin(elapsed * 2 + m.phase) * 0.14,
+                  THREE.MathUtils.lerp(1.55, -3.1, tk),
+                  Math.cos(elapsed * 2 + m.phase) * 0.14
+                );
+              } else {
+                const tk = (k - 0.72) / 0.28;
+                vMolPos.set(
+                  THREE.MathUtils.lerp(0, 2.7, tk),
+                  THREE.MathUtils.lerp(-3.1, -3.55, tk),
+                  THREE.MathUtils.lerp(0, 0.38, tk)
+                );
+              }
+              sc *= 1.18;
+            }
+          }
+
+          tempMat.position.copy(vMolPos);
+          tempMat.rotation.set(elapsed + m.phase, elapsed * 0.8, 0);
+          tempMat.scale.setScalar(sc);
+          tempMat.updateMatrix();
+          vMolMesh.setMatrixAt(i, tempMat.matrix);
+          vMolMesh.setColorAt(i, tmpColor);
+        }
+        vMolMesh.instanceMatrix.needsUpdate = true;
+        if (vMolMesh.instanceColor) vMolMesh.instanceColor.needsUpdate = true;
+
+        controls.update();
+        updateOverviewPins();
+        renderer.render(scene, camera);
+        return;
+      }
 
       // 1. Gather combined keyboard + touch joystick + hold button inputs
       const inputFwd = THREE.MathUtils.clamp(
@@ -3865,6 +5205,12 @@
         const targetVelT = inputFwd * 0.078 * state.speed * boostMul;
         state.velT = THREE.MathUtils.damp(state.velT, targetVelT, inputFwd !== 0 ? 5.5 : 3.2, dt);
         state.t = THREE.MathUtils.clamp(state.t + state.velT * dt, 0.005, 0.992);
+
+        // Physical Gut Feel: Peristalsis wave gently nudges the submarine down the oesophagus!
+        if (state.t > 0.115 && state.t < 0.225 && Math.abs(inputFwd) < 0.05) {
+          const wavePulse = 0.4 + 0.6 * Math.max(0, Math.sin(elapsed * 3.5 * state.peristalsisSpeed));
+          state.t = THREE.MathUtils.clamp(state.t + dt * 0.0075 * state.peristalsisSpeed * wavePulse, 0.005, 0.992);
+        }
       }
 
       // Free-pilot lateral & vertical inertial motion inside the lumen
@@ -3889,8 +5235,8 @@
 
       const curSt = STATIONS[state.stationIdx];
 
-      // 2. Smooth environment lighting & fog transitions per organ
-      if (state.camMode !== 'overview') {
+      // 2. Smooth environment lighting, fog & Stomach Mucus Shield irritation pulse
+      if (state.camMode === 'chase') {
         targetFogColor.setHex(curSt.fogColor);
         targetBgColor.setHex(curSt.fogColor).multiplyScalar(0.55);
         scene.fog.color.lerp(targetFogColor, dt * 2.5);
@@ -3899,6 +5245,14 @@
         targetLightColor.setHex(curSt.lightColor);
         submarine.userData.headLight.color.lerp(targetLightColor, dt * 2.5);
         hemiLight.intensity = THREE.MathUtils.lerp(hemiLight.intensity, curSt.ambientInt, dt * 2.0);
+
+        // Stomach Mucus Shield damaged warning visual (crimson wall irritation when HCl attacks lining)
+        if (curSt.id === 'stomach' && !state.mucusIntact && state.acidLevel > 35) {
+          const pulse = 0.28 + 0.16 * Math.sin(elapsed * 6.0);
+          innerTractMat.emissive.setRGB(pulse, 0.02, 0.03);
+        } else {
+          innerTractMat.emissive.lerp(zeroColor, Math.min(1, dt * 4));
+        }
 
         // Subtle FOV punch when boosting forward
         const targetFov = (state.boost && Math.abs(state.velT) > 0.04) ? 72 : 64;
@@ -3922,7 +5276,6 @@
         const s = maxRadial / curOffLen;
         state.offX *= s;
         state.offY *= s;
-        // Damp outward velocity component softly on contact
         state.velX *= 0.82;
         state.velY *= 0.82;
       }
@@ -3957,20 +5310,30 @@
       });
       submarine.userData.beacon.scale.setScalar(0.85 + 0.35 * Math.sin(elapsed * 5.0));
 
+      // Animate submarine nose Bio-Scanner pulse ring
+      if (state.scanPulse > 0) {
+        state.scanPulse = Math.max(0, state.scanPulse - dt * 1.45);
+        const p = 1 - state.scanPulse;
+        submarine.userData.scanRing.scale.setScalar(1.0 + p * 3.8);
+        submarine.userData.scanRing.position.z = 0.85 + p * 2.2;
+        submarine.userData.scanRingMat.opacity = state.scanPulse * 0.85;
+      } else {
+        submarine.userData.scanRingMat.opacity = 0;
+      }
+
       // Only gently drift look back during Auto-Cruise; in Free Pilot keep student's aim!
-      if (!isDraggingLook && state.camMode !== 'overview' && state.playing) {
+      if (!isDraggingLook && state.camMode === 'chase' && state.playing) {
         state.lookYaw *= 1 - dt * 1.4;
         state.lookPitch *= 1 - dt * 1.4;
       }
 
       // 4. Camera placement (Third-Person Sub Cam or X-Ray Overview)
       submarine.visible = true;
-      if (state.camMode !== 'overview') {
+      if (state.camMode === 'chase') {
         const fBack = sampleFrame(Math.max(0.002, state.t - 0.0155));
         const backUpHint = Math.abs(fBack.tan.y) < 0.85 ? subUpRef : fBack.bin;
         const backRight = new THREE.Vector3().crossVectors(fBack.tan, backUpHint).normalize();
         const backUp = new THREE.Vector3().crossVectors(backRight, fBack.tan).normalize();
-        // Follow submarine laterally/vertically while guaranteeing camera stays inside wall
         let cX = state.offX * 0.6 + Math.sin(state.lookYaw) * 0.35;
         let cY = state.offY * 0.6 + Math.min(0.50, fBack.rad * 0.32);
         const maxCamR = Math.max(0.18, fBack.rad - 0.34);
@@ -3989,10 +5352,62 @@
           .addScaledVector(screenRight, -state.lookYaw * 0.75)
           .addScaledVector(screenUp, state.lookPitch * 0.6);
         camera.lookAt(focus);
+        updateOverviewPins();
       } else {
         camera.up.set(0, 1, 0);
         controls.update();
         updateOverviewPins();
+      }
+
+      // 4a. Animate 3D Mission Beacons, Giant Lipid Emulsification & Bio-Scanner Proximity
+      if (state.camMode === 'chase') {
+        let nearestPendingId = null;
+        let nearestDist = 2.4;
+
+        missionBeacons.forEach((b, idx) => {
+          const isDone = state.missionsDone.has(b.id);
+          b.ring.scale.setScalar(0.92 + 0.14 * Math.sin(elapsed * 3.5 + idx));
+          b.ringMat.opacity = isDone ? 0.32 : (0.58 + 0.25 * Math.sin(elapsed * 4.2 + idx));
+
+          if (b.id === 'bile') {
+            b.core.visible = !state.bileEmulsified;
+            b.core.rotation.y = elapsed * 0.8;
+            b.core.rotation.x = elapsed * 0.5;
+            emulsifiedDrops.forEach(d => {
+              d.mesh.visible = state.bileEmulsified;
+              if (state.bileEmulsified) {
+                const rad = 0.52 + 0.14 * Math.sin(elapsed * 3.2 + d.phase);
+                d.mesh.position.copy(d.dir).multiplyScalar(rad);
+                d.mesh.position.y += Math.sin(elapsed * 2.4 + d.phase) * 0.08;
+              }
+            });
+          } else {
+            b.core.rotation.y = elapsed * 1.8 + idx;
+            b.core.rotation.x = Math.sin(elapsed * 1.3 + idx) * 0.4;
+          }
+
+          if (!isDone) {
+            const dist = submarine.position.distanceTo(b.pos);
+            if (dist < nearestDist) {
+              nearestDist = dist;
+              nearestPendingId = b.id;
+            }
+          }
+        });
+
+        state.nearMissionId = nearestPendingId;
+        elBtnScan.classList.toggle('ready', Boolean(nearestPendingId));
+
+        // Auto-scan if student hovers closely over a pending mission target
+        if (nearestPendingId && nearestDist < 1.35) {
+          state.hoverScanTimer += dt;
+          if (state.hoverScanTimer > 0.55) {
+            state.hoverScanTimer = 0;
+            triggerMissionById(nearestPendingId);
+          }
+        } else {
+          state.hoverScanTimer = 0;
+        }
       }
 
       // 4b. Propeller bubble wake particles (in Sub Cam & Overview)
@@ -4046,24 +5461,24 @@
         ring.mesh.lookAt(fR.pos.clone().add(fR.tan));
         const pulse = 0.82 + 0.14 * Math.sin(wave * Math.PI * 2);
         ring.mesh.scale.setScalar(fR.rad * pulse);
-        ring.mesh.visible = state.camMode !== 'overview';
+        ring.mesh.visible = state.camMode === 'chase';
       });
 
       // 6. Bile jet visibility responds immediately to Lab toggle!
-      bileStream.visible = state.bileOpen && state.camMode !== 'overview';
+      bileStream.visible = state.bileOpen && state.camMode === 'chase';
       if (bileStream.visible) {
         bileStream.material.opacity = 0.28 + 0.16 * Math.sin(elapsed * 6.0);
       }
 
       // 7. Stomach acid glow bubbles respond to HCl slider
-      acidOrbGroup.visible = state.camMode !== 'overview' && state.acidLevel > 10;
+      acidOrbGroup.visible = state.camMode === 'chase' && state.acidLevel > 10;
       acidOrbGroup.children.forEach(orb => {
         orb.position.y = orb.userData.baseY + Math.sin(elapsed * 2.2 + orb.userData.phase) * 0.22;
         orb.scale.setScalar(0.5 + (state.acidLevel / 100) * 0.7);
       });
 
       // 8. Swaying villi only updated when reasonably near small intestine (saves CPU on iPad!)
-      if (state.camMode !== 'overview' && state.t > 0.50 && state.t < 0.78) {
+      if (state.camMode === 'chase' && state.t > 0.50 && state.t < 0.78) {
         const qBase = new THREE.Quaternion();
         const qSway = new THREE.Quaternion();
         const upAxis = new THREE.Vector3(0, 1, 0);
@@ -4085,7 +5500,6 @@
       for (let i = 0; i < PARTICLE_COUNT; i++) {
         const p = pData[i];
         p.t = (p.tBase + elapsed * p.speed * state.peristalsisSpeed * 0.55) % 1;
-        // Keep particle inside its organ band for clear educational storytelling
         const stBand = STATIONS[getStationAtT(p.tBase)];
         const localFrac = ((p.t - p.tBase + 1) % 1) % Math.max(0.06, stBand.tEnd - stBand.tStart);
         const pt = stBand.tStart + (localFrac / Math.max(0.06, stBand.tEnd - stBand.tStart)) * (stBand.tEnd - stBand.tStart);
@@ -4093,7 +5507,6 @@
 
         const swirl = p.angle + elapsed * (p.kind === 'enzyme' ? 1.1 : 0.32);
         let radDist = fP.rad * p.radFrac;
-        // Absorption visual cue: in ileum (glucose/amino) & colon (water), drift toward wall!
         if ((p.kind === 'glucose' || p.kind === 'amino') && pt > 0.56 && pt < 0.73) {
           radDist = fP.rad * (0.35 + 0.56 * (0.5 + 0.5 * Math.sin(elapsed * 2.0 + p.phase)));
         } else if (p.kind === 'water' && pt > 0.75 && pt < 0.89) {
@@ -4127,6 +5540,7 @@
     });
 
     // Initial render of UI & start directly in Third-Person Sub Cam
+    applyVillusCutaway(state.villusCut);
     setCameraMode('chase');
     updatePlayIcon();
     updatePilotPadVisibility();
@@ -4137,12 +5551,17 @@
     // Expose clean QA / classroom inspection helper
     window.__BIO_SUB__ = {
       setStation: (idx) => jumpToStation(idx, true),
-      setCam: (m) => setCameraMode(m === 'overview' ? 'overview' : 'chase'),
+      setCam: (m) => setCameraMode(m === 'overview' ? 'overview' : (m === 'villus' ? 'villus' : 'chase')),
       setLang: (l) => { state.lang = l; renderStaticText(); updatePilotMeta(); },
       setTab: (tab) => { document.querySelector(`[data-tab="${tab}"]`).click(); },
       setMeal: (m) => { state.meal = m; renderPanel(); },
-      setBile: (open) => { state.bileOpen = open; updateTelemetryUI(); renderPanel(); },
+      setBile: (open) => { state.bileOpen = open; if (!open) state.bileEmulsified = false; updateTelemetryUI(); renderPanel(); },
+      setMucus: (intact) => { state.mucusIntact = intact; renderPanel(); },
       setAcid: (v) => { state.acidLevel = v; updateTelemetryUI(); renderPanel(); },
+      setVillusCut: (v) => applyVillusCutaway(v),
+      setLabels: (v) => { state.labelsOn = Boolean(v); document.getElementById('btn-labels').classList.toggle('active', state.labelsOn); updateOverviewPins(); },
+      scan: () => triggerBioScan(),
+      triggerMission: (id) => triggerMissionById(id),
       setJoy: (x, y) => { state.joyX = x; state.joyY = y; enterFreePilot(); },
       setVert: (v) => { state.vertInput = v; enterFreePilot(); },
       centerSub: () => centerSubmarine(),
@@ -4154,7 +5573,12 @@
         freeMode: state.freeMode,
         station: STATIONS[state.stationIdx].id,
         camMode: state.camMode,
-        lang: state.lang
+        lang: state.lang,
+        labelsOn: state.labelsOn,
+        mucusIntact: state.mucusIntact,
+        bileEmulsified: state.bileEmulsified,
+        villusCut: state.villusCut,
+        missions: state.missionsDone.size,
       }),
       getStats: () => ({ calls: renderer.info.render.calls, triangles: renderer.info.render.triangles }),
     };

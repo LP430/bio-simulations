@@ -6,7 +6,7 @@ Interactive, realistic, visually appealing 3D simulations and mini-games for tea
 
 | Simulation | Curriculum Topic | Features |
 | --- | --- | --- |
-| [**Digestive Tract 3D Submarine Explorer**](digestive_tract_submarine.html) | Nutrition in Humans (Compulsory Part) | Pilot a 3D micro-submarine freely in third-person across all 7 stations (`Mouth` → `Rectum`) using `WASD`/Arrows, `Q`/`E` dive/rise, `Shift` boost, or the iPad touch joystick + `▲`/`⌖`/`▼` thrusters, with `Sub Cam` and `X-Ray Map` views; live pH meter, juices & enzyme equations; interactive `Lab` (meal presets, bile duct block, HCl & peristalsis sliders); 7-question HKDSE `Quiz`; bilingual `EN / 繁體中文` UI; optional Web Audio SFX. |
+| [**Digestive Tract 3D Submarine Explorer**](digestive_tract_submarine.html) | Nutrition in Humans (Compulsory Part) | Free-pilot a 3D micro-submarine in third-person (`Sub Cam`) across all 7 stations (`Mouth` → `Rectum`) with `X-Ray Map` and **`Villus Zoom`** (3D single-villus cutaway with X-ray slider, 1-cell-thick epithelium, microvilli, blood capillaries, central lacteal & 3-round **Nutrient Absorption Sorting Mini-Game**); **Bio-Scanner (`F` / `Scan`)** & **6 HKDSE Bio-Missions** (teeth mastication, oesophagus peristalsis push, stomach mucus shield, duodenum giant lipid emulsification, villus sorting, colon water recovery); live **Corner Mini-Map**, toggleable in-tunnel 3D landmark `Tags`, interactive `Lab` (meal presets, bile duct block, stomach mucus shield, HCl & peristalsis sliders), 7-question HKDSE `Quiz`, bilingual `EN / 繁體中文` UI, and iPad touch controls. |
 
 ## Project-Scoped AI Agent Skills
 
